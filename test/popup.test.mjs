@@ -261,6 +261,47 @@ for (const [name, videoId, options] of [
   });
 }
 
+for (const deleted of [true, false]) {
+  for (const [name, move, row] of [
+    ['a video without a record', (tab) => tab.open(VIDEO_C, 'P2'), null],
+    ['a video with a record', (tab) => tab.open(VIDEO_B, 'P2'), '0:50'],
+    ['a live stream', (tab) => { tab.empty(VIDEO_C, 'P2', { live: true }); tab.loaded(); }, null],
+    ['a page without content.js', (tab, front) => { front.tab = null; }, null]
+  ]) {
+    test(`the open popup follows the tab to ${name}, ${deleted ? 'after its position was deleted' : 'with its position kept'}`, async () => {
+      const { world, front, tab, popup } = await overTab();
+      if (deleted) {
+        popup.forget.press();
+        await world.flush();
+      }
+      assert.equal(popup.notRecorded.textContent, deleted ? NOT_RECORDED : '');
+      const writes = world.writes().length;
+      move(tab, front);
+      await world.flush();
+      assert.equal(world.writes().length, writes);
+      await popup.second();
+      assert.equal(popup.notRecorded.textContent, '');
+      assert.equal(popup.tabVideo.visible, row !== null);
+      if (row) assert.equal(popup.tabVideoPosition.textContent, `The video in this tab: ${row}`);
+      assert.deepEqual(popup.errors, []);
+      await popup.second();
+      assert.equal(popup.timers.length, 1);
+    });
+  }
+}
+
+test('the next question to the tab waits for the answer to the last', async () => {
+  const { world, front, popup } = await overTab();
+  let answerLate;
+  front.tab = { ask: () => new Promise((resolve) => { answerLate = resolve; }) };
+  await popup.second();
+  assert.equal(popup.timers.length, 0);
+  answerLate({ videoId: VIDEO_B, forgotten: false });
+  await world.flush();
+  assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 0:50');
+  assert.equal(popup.timers.length, 1);
+});
+
 test('another tab recording the video whose position was deleted leaves the text of this one', async () => {
   const { world, popup } = await overTab();
   popup.forget.press();
@@ -334,6 +375,7 @@ test('while Delete all is asking, the text that the video is not recorded stays'
   await world.flush();
   tab.seek(100);
   await world.flush();
+  await popup.second();
   assert.equal(popup.notRecorded.textContent, NOT_RECORDED);
   popup.cancelDelete.press();
   await world.flush();

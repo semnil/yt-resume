@@ -89,6 +89,7 @@ export function messagesOf(locale) {
 export async function openPopup(world, { locale = 'en', front = { tab: null } } = {}) {
   const document = buildDocument();
   const errors = [];
+  const timers = [];
   const tabs = {
     async query(options) {
       assert.deepEqual({ ...options }, { active: true, currentWindow: true });
@@ -103,7 +104,8 @@ export async function openPopup(world, { locale = 'en', front = { tab: null } } 
   const context = vm.createContext({
     document,
     chrome: { i18n: { getMessage: messagesOf(locale) }, storage: world.storage('popup'), tabs },
-    console: { error: (...args) => errors.push(args.map(String).join(' ')) }
+    console: { error: (...args) => errors.push(args.map(String).join(' ')) },
+    setTimeout: (callback, delay) => { timers.push({ callback, delay }); }
   });
   for (const [, name] of read('popup.html').matchAll(/<script src="([^"]+)"/g)) runFile(context, name);
   await tick();
@@ -111,6 +113,13 @@ export async function openPopup(world, { locale = 'en', front = { tab: null } } 
   return {
     document,
     errors,
+    timers,
+    /** The second between two questions to the tab goes by. */
+    async second() {
+      assert.deepEqual(timers.map((timer) => timer.delay), [1000]);
+      timers.pop().callback();
+      await world.flush();
+    },
     count: byId('count'),
     tabVideo: byId('tabVideo'),
     tabVideoPosition: byId('tabVideoPosition'),

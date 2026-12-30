@@ -2,6 +2,8 @@
 // the video in the tab in front or all of them (section 7). Loaded after resume.js.
 'use strict';
 
+const TAB_INTERVAL_MS = 1000;
+
 const countText = document.getElementById('count');
 const tabVideoGroup = document.getElementById('tabVideo');
 const tabVideoPosition = document.getElementById('tabVideoPosition');
@@ -27,6 +29,11 @@ function translate() {
   expiryText.textContent = chrome.i18n.getMessage('expiry', [String(RECORD_LIFETIME_MS / DAY_MS)]);
 }
 
+/** Leaves the element alone where the text is the same, so that nothing reads it out again. */
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 /** Reads the number again. A read that ends after a later one began is dropped. */
 async function refresh() {
   const read = ++latestRead;
@@ -44,7 +51,7 @@ function show(count) {
   const message = count === null
     ? chrome.i18n.getMessage('countUnreadable')
     : chrome.i18n.getMessage('savedCount', [String(count)]);
-  if (countText.textContent !== message) countText.textContent = message;
+  setText(countText, message);
   deleteAllButton.disabled = !count;
   if (!count) closeConfirm();
 }
@@ -54,6 +61,12 @@ async function refreshTabVideo() {
   const read = ++latestTabRead;
   const found = await findTabVideo();
   if (read === latestTabRead && confirmGroup.hidden) showTabVideo(found);
+}
+
+/** The tab can go on to another video without a change in the storage. */
+async function followTab() {
+  await refreshTabVideo();
+  setTimeout(followTab, TAB_INTERVAL_MS);
 }
 
 /**
@@ -83,11 +96,10 @@ async function findTabVideo() {
 }
 
 function showTabVideo(found) {
-  const notRecorded = found?.forgotten ? chrome.i18n.getMessage('notRecorded') : '';
-  if (notRecordedText.textContent !== notRecorded) notRecordedText.textContent = notRecorded;
+  setText(notRecordedText, found?.forgotten ? chrome.i18n.getMessage('notRecorded') : '');
   tabVideo = found?.forgotten ? null : found;
   if (tabVideo) {
-    tabVideoPosition.textContent = chrome.i18n.getMessage('tabVideoPosition', [formatPosition(tabVideo.position)]);
+    setText(tabVideoPosition, chrome.i18n.getMessage('tabVideoPosition', [formatPosition(tabVideo.position)]));
   } else if (tabVideoGroup.contains(document.activeElement)) {
     countText.focus();
   }
@@ -158,4 +170,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
   refreshTabVideo();
 });
 refresh();
-refreshTabVideo();
+followTab();

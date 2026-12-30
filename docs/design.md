@@ -270,7 +270,7 @@ From the top:
 | Element | Behaviour |
 |---|---|
 | The number | The number of keys starting with `v:`, updated on `chrome.storage.onChanged`. Where it cannot be read, the popup says so in its place |
-| The video in this tab | The saved position of the video the tab in front follows (section 7.1), with `Delete the position of this video` below it. Not shown where the tab follows no video or the video has no record. Updated on `chrome.storage.onChanged`, except while `Delete all` is asking |
+| The video in this tab | The saved position of the video the tab in front follows (section 7.1), with `Delete the position of this video` below it. Not shown where the tab follows no video or the video has no record. Updated on `chrome.storage.onChanged` and once a second, except while `Delete all` is asking |
 | `Delete the position of this video` | Has the tab delete that record (section 7.1). The playback in the tab is not recorded from then on |
 | That the video is not recorded | Says, in place of the video in this tab, that the video is not recorded in this tab until the page is reloaded. Shown while `forgotten` (section 4.2) is true in the tab in front, and updated together with the video in this tab |
 | `Delete all` | Asks in its place whether to delete the position of every video, which cannot be undone, with `Delete` and `Cancel` below the question. `Delete` deletes every key starting with `v:`. `Delete all` is disabled while the number is 0 or has not been read |
@@ -293,6 +293,7 @@ The popup finds the tab in front with `chrome.tabs.query` and asks its `content.
 | `{ "type": "forget", "videoId": … }` | Where the viewing is of that `videoId`, sets `forgotten` without saving. Then deletes the record of that `videoId`, and answers whether it succeeded |
 
 - A tab without `content.js` gives no answer, and the popup shows no video for it
+- The popup asks `current` again once a second while it is open. The tab can go on to another video without a change in the storage
 - `forget` names the video the popup shows. Where the tab has gone on to another video, the record of the one shown is deleted and the viewing stays as it is
 - After `forget`, nothing is saved for the rest of the viewing, ads in the middle included. The video is recorded again in a new viewing, by reloading the page for example, or when another tab plays it
 - Where the deletion fails, that is reported with `console.error`, and `forgotten` goes back to false
