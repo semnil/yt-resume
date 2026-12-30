@@ -18,10 +18,13 @@
     }
   },
   "countUnreadable": {
-    "message": "保存した位置を読めませんでした。"
+    "message": "保存した位置を読めませんでした。ポップアップを開き直してください。"
   },
   "deleteAll": {
     "message": "すべて消す"
+  },
+  "deleteAllQuestion": {
+    "message": "すべての動画の位置を消しますか？元に戻せません。"
   },
   "confirmDelete": {
     "message": "消す"
@@ -30,6 +33,6 @@
     "message": "やめる"
   },
   "deleteFailed": {
-    "message": "保存した位置を消せませんでした。"
+    "message": "保存した位置を消せませんでした。もう一度お試しください。"
   }
 }

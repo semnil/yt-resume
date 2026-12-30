@@ -247,12 +247,16 @@ A `content.js` that can no longer read `chrome.runtime?.id` can neither save nor
 
 ## 7. The popup
 
+From the top:
+
 | Element | Behaviour |
 |---|---|
 | The number | The number of keys starting with `v:`, updated on `chrome.storage.onChanged`. Where it cannot be read, the popup says so in its place |
-| `Delete all` | Shows `Delete` and `Cancel` in its place. `Delete` deletes every key starting with `v:`. It is disabled while the number is 0 or has not been read. Where the deletion fails, the popup says so |
+| `Delete all` | Asks in its place whether to delete the position of every video, which cannot be undone, with `Delete` and `Cancel` below the question. `Delete` deletes every key starting with `v:`. `Delete all` is disabled while the number is 0 or has not been read |
 
-- A video playing in a tab is recorded again at the next save after the deletion. A tab left paused records nothing until it is moved
+- The question covers the whole area of `Delete all`, so a second press at the same place presses nothing
+- Where a deletion fails, the popup says so. That text and the one for a number that cannot be read say what to do next
+- After `Delete all`, a video playing in a tab is recorded again at its next save. A tab left paused records nothing until it is moved
 - The strings are in English and Japanese (`_locales`), with `en` as `default_locale`
 - What can be pressed is at least 36×36 px and can be used with the keyboard alone
 
@@ -262,7 +266,7 @@ A `content.js` that can no longer read `chrome.runtime?.id` can neither save nor
 |---|---|---|
 | T1 | `node:test` | The functions of `resume.js`: the edges of the range (9.9 and 10 seconds, 20 and 20.1 seconds left), the edges of the expiry, records and messages of another form |
 | T2 | `node:test` with a stand-in `video`, `document` and `chrome.storage` | Every cell of the table of 4.1, every row of the table of 5, the steps of 6 and 6.2 (the edge of 10 seconds from a start in the URL and the 24-hour edge included), and the popup. Slow and failed reads, failed `set` and `remove`. That of two tabs on one video the one that moved last keeps its position and a still tab writes nothing, and that closing a still tab after `Delete all` brings no record back, also where an earlier write had failed. A second `emptied` and `loadedmetadata` without an ad, and an ad in the middle that changes `playbackId` or does not |
-| T3 | A real Chrome with a private profile, and a local page that stands in for YouTube | The hand-over between the two worlds, the save of a seek made while paused, the save on closing the page, the restore on opening it again, the popup, and that nothing runs in an incognito window |
+| T3 | A real Chrome with a private profile, and a local page that stands in for YouTube | The hand-over between the two worlds, the save of a seek made while paused, the save on closing the page, the restore on opening it again, the popup, that a second press on `Delete all` deletes nothing, and that nothing runs in an incognito window |
 | T4 | A real Chrome and YouTube, by hand | The table below |
 
 | T4 item | Expected |

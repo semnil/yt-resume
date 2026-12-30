@@ -95,7 +95,7 @@ test('a number that cannot be read is said in its place', async () => {
   world.failNext('get');
   const popup = await openPopup(world);
   await world.flush();
-  assert.equal(popup.count.textContent, 'Could not read the saved positions.');
+  assert.equal(popup.count.textContent, 'Could not read the saved positions. Open this popup again.');
   assert.equal(popup.deleteAll.disabled, true);
   assert.equal(popup.errors.length, 1);
 });
@@ -109,7 +109,7 @@ for (const name of ['get', 'remove']) {
     world.failNext(name);
     popup.confirmDelete.press();
     await world.flush();
-    assert.equal(popup.error.textContent, 'Could not delete the saved positions.');
+    assert.equal(popup.error.textContent, 'Could not delete the saved positions. Try again.');
     assert.equal(popup.count.textContent, 'Videos with a saved position: 2');
     assert.equal(popup.confirm.visible, false);
     assert.equal(popup.document.activeElement, popup.deleteAll);
@@ -146,7 +146,7 @@ for (const locale of ['en', 'ja']) {
     await world.flush();
     const message = messagesOf(locale);
     assert.equal(popup.document.documentElement.lang, locale);
-    assert.equal(popup.confirm.attributes['aria-label'], message('deleteAll'));
+    assert.equal(popup.document.getElementById(popup.confirm.attributes['aria-labelledby']).textContent, message('deleteAllQuestion'));
     assert.equal(popup.count.textContent, message('savedCount', ['2']));
     for (const element of popup.document.querySelectorAll('[data-i18n]')) {
       assert.notEqual(element.textContent, '', element.dataset.i18n);

@@ -22,12 +22,16 @@
     }
   },
   "countUnreadable": {
-    "message": "Could not read the saved positions.",
+    "message": "Could not read the saved positions. Open this popup again.",
     "description": "Shown in place of the number"
   },
   "deleteAll": {
     "message": "Delete all",
     "description": "Button that asks for a confirmation"
+  },
+  "deleteAllQuestion": {
+    "message": "Delete the saved position of every video? This cannot be undone.",
+    "description": "Shown where the button was, above confirmDelete and cancelDelete"
   },
   "confirmDelete": {
     "message": "Delete",
@@ -38,7 +42,7 @@
     "description": "Button that goes back without deleting"
   },
   "deleteFailed": {
-    "message": "Could not delete the saved positions.",
+    "message": "Could not delete the saved positions. Try again.",
     "description": "Shown where the deletion failed"
   }
 }

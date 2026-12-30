@@ -16,7 +16,6 @@ function translate() {
   for (const element of document.querySelectorAll('[data-i18n]')) {
     element.textContent = chrome.i18n.getMessage(element.dataset.i18n);
   }
-  confirmGroup.setAttribute('aria-label', chrome.i18n.getMessage('deleteAll'));
 }
 
 /** Reads the number again. A read that ends after a later one began is dropped. */
