@@ -1,6 +1,6 @@
-# What CI installs to draw the screenshots, held to the one file the runner takes:
-# Pillow for Python 3.12 on Linux x86_64. A new version, or a new Python in ci.yaml,
-# needs the hash of its own file, from https://pypi.org/project/pillow/#files.
+# What CI installs to draw the screenshots. The hashes are those of every file
+# PyPI lists for this version of Pillow, and pip takes the one that fits the
+# runner. Dependabot updates the version and the hashes together.
 pillow==13.0.0 \
     --hash=sha256:02464da86f561f410e13b061ec37c3068a9cb557a095494157742d07b3c24a27 \
     --hash=sha256:04a63720f79e22fd54d897c233a68314c50ca0603360f54ce2bd5db8f0f43782 \
