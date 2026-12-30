@@ -271,6 +271,7 @@ From the top:
 | The number | The number of keys starting with `v:`, updated on `chrome.storage.onChanged`. Where it cannot be read, the popup says so in its place |
 | The video in this tab | The saved position of the video the tab in front follows (section 7.1), with `Delete the position of this video` below it. Not shown where the tab follows no video or the video has no record. Updated on `chrome.storage.onChanged`, except while `Delete all` is asking |
 | `Delete the position of this video` | Has the tab delete that record (section 7.1). The playback in the tab is not recorded from then on |
+| That the video is not recorded | Says, in place of the video in this tab, that the video is not recorded until the page is reloaded. Shown while `forgotten` (section 4.2) is true in the tab in front, and updated together with the video in this tab |
 | `Delete all` | Asks in its place whether to delete the position of every video, which cannot be undone, with `Delete` and `Cancel` below the question. `Delete` deletes every key starting with `v:`. `Delete all` is disabled while the number is 0 or has not been read |
 | The expiry | How many days after its last save a position expires |
 
@@ -287,7 +288,7 @@ The popup finds the tab in front with `chrome.tabs.query` and asks its `content.
 
 | Message | What `content.js` does |
 |---|---|
-| `{ "type": "current" }` | Answers the `videoId` of its state, or `null` in `idle` and where `forgotten` is true |
+| `{ "type": "current" }` | Answers `{ videoId, forgotten }`: the `videoId` of its state, `null` in `idle`, and the `forgotten` of the viewing, false where there is none |
 | `{ "type": "forget", "videoId": … }` | Where the viewing is of that `videoId`, sets `forgotten` without saving. Then deletes the record of that `videoId`, and answers whether it succeeded |
 
 - A tab without `content.js` gives no answer, and the popup shows no video for it
@@ -308,7 +309,7 @@ The popup finds the tab in front with `chrome.tabs.query` and asks its `content.
 |---|---|
 | Open a video that has a record at 300 seconds, in a new page and by moving within the page | It plays from 300 seconds both times |
 | Open it with `&t=60s`, close it within 10 seconds, and open it without `&t` | It plays from 60 seconds, and then from 300 seconds |
-| Press `Delete the position of this video` in the popup while it plays, let it play on, and open it again | It plays from the start |
+| Press `Delete the position of this video` in the popup while it plays, let it play on, and open it again | The popup says that the video is not recorded until the page is reloaded, and the video then plays from the start |
 | A video with an ad in the middle | After the ad it goes on from where it was, the saves go on, and the record does not disappear on the way |
 | The archive of a stream that ended a few minutes ago, with a record past 60 seconds | It plays from the recorded position and stays there when the player loads the video again |
 | A premiere that was over at least a day ago | Its position is saved and restored |

@@ -115,6 +115,7 @@ export async function openPopup(world, { locale = 'en', front = { tab: null } } 
     tabVideo: byId('tabVideo'),
     tabVideoPosition: byId('tabVideoPosition'),
     forget: byId('forget'),
+    notRecorded: byId('notRecorded'),
     deleteAll: byId('deleteAll'),
     confirm: byId('confirm'),
     confirmDelete: byId('confirmDelete'),

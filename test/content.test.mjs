@@ -447,17 +447,27 @@ describe('7.1 what the popup asks', () => {
     const world = new World({ prunedAt: NOW });
     const tab = world.tab();
     const current = () => tab.ask({ type: 'current' });
-    assert.equal(await current(), null);
+    assert.deepEqual(await current(), { videoId: null, forgotten: false });
     tab.open(VIDEO_A, 'P1');
-    assert.equal(await current(), VIDEO_A);
+    assert.deepEqual(await current(), { videoId: VIDEO_A, forgotten: false });
     await world.flush();
-    assert.equal(await current(), VIDEO_A);
+    assert.deepEqual(await current(), { videoId: VIDEO_A, forgotten: false });
     tab.ads(1);
     assert.equal(tab.state.name, 'suspended');
-    assert.equal(await current(), VIDEO_A);
+    assert.deepEqual(await current(), { videoId: VIDEO_A, forgotten: false });
     tab.empty(VIDEO_B, 'P2', { live: true });
     tab.loaded();
-    assert.equal(await current(), null);
+    assert.deepEqual(await current(), { videoId: null, forgotten: false });
+  });
+
+  test('current after a record that could not be read: no video', async () => {
+    const world = new World({ prunedAt: NOW });
+    const tab = world.tab();
+    world.failNext('get');
+    tab.open(VIDEO_A, 'P1');
+    await world.flush();
+    assert.equal(tab.state.name, 'idle');
+    assert.deepEqual(await tab.ask({ type: 'current' }), { videoId: null, forgotten: false });
   });
 
   test('a message of another type gets no answer and changes nothing', async () => {
@@ -505,12 +515,18 @@ describe('7.1 what the popup asks', () => {
     assert.equal(KEY_A in world.data, false);
   });
 
-  test('current after forget: no video, until the next viewing', async () => {
+  test('current after forget: forgotten over an ad, until the next viewing', async () => {
     const { world, tab } = await tracking();
+    const current = () => tab.ask({ type: 'current' });
     await forget(world, tab);
-    assert.equal(await tab.ask({ type: 'current' }), null);
+    assert.deepEqual(await current(), { videoId: VIDEO_A, forgotten: true });
+    tab.ads(1);
+    assert.deepEqual(await current(), { videoId: VIDEO_A, forgotten: true });
+    tab.empty(VIDEO_A, 'P1');
+    tab.loaded(1000, 350);
+    assert.deepEqual(await current(), { videoId: VIDEO_A, forgotten: true });
     tab.open(VIDEO_A, 'P2');
-    assert.equal(await tab.ask({ type: 'current' }), VIDEO_A);
+    assert.deepEqual(await current(), { videoId: VIDEO_A, forgotten: false });
   });
 
   test('forget of a video the tab has left: the tab goes on recording its own', async () => {

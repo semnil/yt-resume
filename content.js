@@ -167,7 +167,7 @@ function onPageHide() {
 
 /** Section 7.1. Returns whether the answer comes later. */
 function onPopupMessage(message, sender, answer) {
-  if (message.type === 'current') answer(viewing?.forgotten ? null : state.videoId ?? null);
+  if (message.type === 'current') answer({ videoId: state.videoId ?? null, forgotten: viewing?.forgotten ?? false });
   if (message.type !== 'forget') return false;
   forget(message.videoId).then(answer);
   return true;

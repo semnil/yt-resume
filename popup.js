@@ -6,6 +6,7 @@ const countText = document.getElementById('count');
 const tabVideoGroup = document.getElementById('tabVideo');
 const tabVideoPosition = document.getElementById('tabVideoPosition');
 const forgetButton = document.getElementById('forget');
+const notRecordedText = document.getElementById('notRecorded');
 const deleteAllButton = document.getElementById('deleteAll');
 const confirmGroup = document.getElementById('confirm');
 const confirmDeleteButton = document.getElementById('confirmDelete');
@@ -55,16 +56,21 @@ async function refreshTabVideo() {
   if (read === latestTabRead && confirmGroup.hidden) showTabVideo(found);
 }
 
-/** Null where the tab follows no video, or the video has no record. */
+/**
+ * Null where the tab follows no video, or the video has no record. `{ forgotten: true }`
+ * where the popup had the record deleted, and the tab saves none for the viewing.
+ */
 async function findTabVideo() {
   let tab;
   let videoId;
+  let forgotten;
   try {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    videoId = await chrome.tabs.sendMessage(tab.id, { type: 'current' });
+    ({ videoId, forgotten } = await chrome.tabs.sendMessage(tab.id, { type: 'current' }));
   } catch {
     return null; // There is no content.js in the tab.
   }
+  if (forgotten) return { forgotten };
   if (!videoId) return null;
   try {
     const key = recordKey(videoId);
@@ -77,13 +83,15 @@ async function findTabVideo() {
 }
 
 function showTabVideo(found) {
-  tabVideo = found;
-  if (found) {
-    tabVideoPosition.textContent = chrome.i18n.getMessage('tabVideoPosition', [formatPosition(found.position)]);
+  const notRecorded = found?.forgotten ? chrome.i18n.getMessage('notRecorded') : '';
+  if (notRecordedText.textContent !== notRecorded) notRecordedText.textContent = notRecorded;
+  tabVideo = found?.forgotten ? null : found;
+  if (tabVideo) {
+    tabVideoPosition.textContent = chrome.i18n.getMessage('tabVideoPosition', [formatPosition(tabVideo.position)]);
   } else if (tabVideoGroup.contains(document.activeElement)) {
     countText.focus();
   }
-  tabVideoGroup.hidden = !found;
+  tabVideoGroup.hidden = !tabVideo;
 }
 
 /** 75 as 1:15, and 3725 as 1:02:05. */

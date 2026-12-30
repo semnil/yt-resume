@@ -28,6 +28,8 @@ main { padding: 12px 16px 16px; }
 
 #tabVideoPosition { margin-bottom: 6px; }
 
+#notRecorded:not(:empty) { margin-bottom: 10px; }
+
 #confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 /* At least as high as #deleteAll, which it takes the place of. */
