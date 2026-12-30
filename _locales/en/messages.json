@@ -40,7 +40,7 @@
     "description": "Button that deletes the record of the video in the tab in front"
   },
   "notRecorded": {
-    "message": "This video is not recorded until you reload the page.",
+    "message": "This video is not recorded in this tab until you reload the page.",
     "description": "Shown in place of the video in this tab after its position was deleted with the button above"
   },
   "deleteAll": {

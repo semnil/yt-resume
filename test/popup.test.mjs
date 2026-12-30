@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { messagesOf, openPopup } from './helpers/popup.mjs';
 import { NOW, VIDEO_A, VIDEO_B, VIDEO_C, World, keyOf, record } from './helpers/world.mjs';
 
-const NOT_RECORDED = 'This video is not recorded until you reload the page.';
+const NOT_RECORDED = 'This video is not recorded in this tab until you reload the page.';
 
 const two = () => new World({ [keyOf(VIDEO_A)]: record(300), [keyOf(VIDEO_B)]: { t: 'x' }, prunedAt: NOW });
 
