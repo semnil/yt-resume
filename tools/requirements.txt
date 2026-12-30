@@ -1,0 +1,5 @@
+# What CI installs to draw the screenshots, held to the one file the runner takes:
+# Pillow for Python 3.12 on Linux x86_64. A new version, or a new Python in ci.yaml,
+# needs the hash of its own file, from https://pypi.org/project/pillow/#files.
+pillow==12.2.0 \
+    --hash=sha256:62f5409336adb0663b7caa0da5c7d9e7bdbaae9ce761d34669420c2a801b2780

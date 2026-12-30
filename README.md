@@ -94,7 +94,7 @@ yt-resume/
 ├── docs/design.md        # the design (en, ja)
 ├── docs/screenshots/     # screenshots for this page and the store listing (en, ja)
 ├── test/                 # test suites
-├── tools/                # the test run, and the scripts the release workflows run
+├── tools/                # the test run, the scripts the release workflows run, and what CI installs
 ├── tools/fonts/          # M PLUS 1p (OFL), the font of the screenshots
 ├── gen_icons.py          # icon generation
 ├── gen_screenshots.py    # screenshot generation (writes into docs/screenshots/)

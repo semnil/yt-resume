@@ -94,7 +94,7 @@ yt-resume/
 ├── docs/design.md        # 設計 (en, ja)
 ├── docs/screenshots/     # このページとストアの掲載に使うスクリーンショット (en, ja)
 ├── test/                 # テスト
-├── tools/                # テストの実行と、リリースのワークフローが使うスクリプト
+├── tools/                # テストの実行、リリースのワークフローが使うスクリプト、CI が入れるもの
 ├── tools/fonts/          # M PLUS 1p (OFL)。スクリーンショットの書体
 ├── gen_icons.py          # アイコンの生成
 ├── gen_screenshots.py    # スクリーンショットの生成 (docs/screenshots/ に書く)

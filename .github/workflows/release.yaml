@@ -60,21 +60,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      # Before the tests: the ones that draw the screenshots skip themselves
-      # where it is missing.
-      - name: Install Pillow 🖼️
-        timeout-minutes: 5
-        run: pip install pillow==12.2.0
-
       - name: Check Python Syntax 🐍
         run: python3 -B -c "import ast,pathlib; [ast.parse(p.read_text()) for p in pathlib.Path('.').glob('*.py')]"
 
       - name: Run Tests ✅
         run: bash tools/test.sh
-
-      - name: Check Screenshots 📸
-        timeout-minutes: 5
-        run: python3 gen_screenshots.py --check
 
       # The tag and the manifest have to agree where a release is made from
       # them, and nowhere else: a run from a branch has a branch name where the
