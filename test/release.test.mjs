@@ -165,10 +165,13 @@ describe('tools/tag-plan.sh', () => {
 
 describe('the workflows', () => {
   test('a release runs what CI runs before it packs', () => {
-    const commands = (job) => [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1]);
+    // A step that runs only after a failure is no check.
+    const commands = (job) => job.split(/\n {6}- /).filter((step) => !/^ {8}if: failure\(\)/m.test(step))
+      .flatMap((step) => [...step.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1]));
     const build = jobOf(release, 'build');
     const checks = commands(jobOf(ci, 'test'));
     assert.ok(checks.includes('bash tools/test.sh'));
+    assert.ok(checks.includes('python3 gen_screenshots.py --check'));
     const packs = build.indexOf('python3 pack.py');
     assert.ok(packs > 0);
     for (const check of [...checks, 'bash tools/verify-version.sh']) {
