@@ -90,7 +90,7 @@ For each event it dispatches a `CustomEvent` named `yt-resume:player` on `docume
 |---|---|
 | `type` | The name of the media event |
 | `videoId` | `getVideoData().video_id` |
-| `playbackId` | `getVideoData().cpn`, a value that changes with each playback. An ad before the video does not change it. The tables of 4.1 and 5 hold whether or not an ad in the middle of the video changes it |
+| `playbackId` | `getVideoData().cpn`, a value that changes with each playback. An ad before the video does not change it. The tables of 4.1 and 5 and the viewing of 4.2 hold whether or not an ad in the middle of the video changes it |
 | `live` | `getVideoData().isLive`. True during a live stream, during a premiere and on the waiting page before either; false for an archive, right after the stream ends as well |
 | `ad` | Whether `#movie_player` has the class `ad-showing` |
 | `position` | `video.currentTime` |
@@ -110,18 +110,17 @@ For each event it dispatches a `CustomEvent` named `yt-resume:player` on `docume
 
 ## 4. State
 
-`content.js` holds one state for each tab.
+`content.js` holds one state for each tab, and the viewing of section 4.2.
 
 | State | Meaning | What it holds |
 |---|---|---|
 | `idle` | No video is followed | The `playbackId` of the playback it decided not to follow (`null` if there is none) |
 | `restoring` | The saved position is being read. Nothing is saved meanwhile | `videoId`, `playbackId`, `duration` |
-| `tracking` | The position is followed and saved | `videoId`, `playbackId`, `duration`, `position`, `moved`, `heldFrom`, `savedAt`, `saveFailed` |
+| `tracking` | The position is followed and saved | `videoId`, `playbackId`, `duration`, `position`, `moved`, `savedAt`, `saveFailed` |
 | `suspended` | The video followed is the same, but the `video` element holds something else, such as an ad | The same as `tracking` |
 
 - `duration`: the length at the `loadedmetadata`. It does not change afterwards
 - `moved`: whether `position` has changed since the procedure of section 6 was last gone through. It stays true where the tab went elsewhere and came back to the same position. It is not put back when a write fails
-- `heldFrom`: the position the video was started at by YouTube or the URL (row 4 of section 5). It becomes `null` at the first event of `tracking` whose position is 10 seconds or more away from it, and stays `null`. It is `null` from the start where the video was not started that way
 - `savedAt`: when that procedure was last gone through
 - `saveFailed`: whether a failed write has been reported for this playback
 
@@ -153,7 +152,7 @@ stateDiagram-v2
 | `pause`, `ended` or `seeked` of the video, same playback | Nothing | Nothing | Update the position and save | Nothing |
 | `timeupdate`, `seeking`, `pause`, `ended` or `seeked` of the video, another playback | Nothing | Nothing | Nothing | Nothing |
 | `pagehide` of `window` | Nothing | Nothing | Save | Nothing |
-| The popup has the record of the `videoId` held deleted (section 7.1) | – | To `idle` (that `playbackId`) | To `idle` (that `playbackId`), without saving | To `idle` (that `playbackId`) |
+| The popup has the record of the video of the viewing deleted (section 7.1) | Set `forgotten` | Set `forgotten` | Set `forgotten`, without saving | Set `forgotten` |
 
 - A position is saved only for the video ID a `loadedmetadata` tied it to. The URL is not used
 - The save on leaving `tracking` uses the position already held, since the position of the event that arrived belongs to what comes next
@@ -162,6 +161,21 @@ stateDiagram-v2
 - `position` does not change on the way from `suspended` to `tracking`. The next event updates it
 - `seeked` saves because no event tells the position after a seek made while paused
 - `seeking` updates the position because no other event tells the target of a seek while Chrome waits for the data there. Where the page is closed, the video changes or an ad starts before `seeked`, the target is what is saved
+
+### 4.2 The viewing
+
+The viewing is what has been decided about saving the video that is followed. An ad in the middle does not end it, also where the ad changes `playbackId`.
+
+| Item | Content |
+|---|---|
+| `videoId` | The video |
+| `heldFrom` | The position the video was started at by YouTube or the URL (row 4 of section 5). It becomes `null` at the first event of `tracking` whose position is 10 seconds or more away from it. It is `null` from the start where the video was not started that way |
+| `forgotten` | Whether the popup has had the record deleted (section 7.1) |
+| `leftAt` | The `position` at which an ad came in, infinite where the state held none. `null` from each entry into `tracking` until the next ad |
+
+- A new viewing begins with each change to `restoring`, unless the viewing is of the same video and its `leftAt` is not `null`: the video then comes back from an ad
+- There is no viewing before the first `restoring`, nor after a `loadedmetadata` that led to `idle`
+- A video opened again within the page, with an ad before it, cannot be told from one that comes back from an ad in the middle. Its viewing goes on. The position it starts at still counts (row 4 of section 5), and a record that was deleted is not made again until the page is reloaded or another video has been played
 
 ## 5. Restoring
 
@@ -172,12 +186,12 @@ On entering `restoring`, the record of the video and `prunedAt` are read with on
 | 1 | The `restoring` that asked is no longer the state | Nothing |
 | 2 | The read failed | To `idle` (that `playbackId`), and a `console.error`. A new position would overwrite the earlier record otherwise |
 | 3 | There is no `#movie_player video`, its `readyState` is 0, or `#movie_player` has `ad-showing` | To `idle` (`null`). The next `loadedmetadata` of the video starts over |
-| 4 | `video.currentTime` is more than 1 second | To `tracking` without moving. `heldFrom` is that position |
-| 5 | There is no record, or it has another form, is older than 180 days or lies outside the range that is saved (section 6) | To `tracking` without moving |
+| 4 | `video.currentTime` is more than 1 second | To `tracking` without moving. `heldFrom` becomes that position, except where it is less than 10 seconds away from `leftAt`: the video is back from an ad, and `heldFrom` stays as it is |
+| 5 | `forgotten` is true, or there is no record, or it has another form, is older than 180 days or lies outside the range that is saved (section 6) | To `tracking` without moving |
 | 6 | Otherwise | Write the recorded position to `video.currentTime`, then to `tracking` |
 
 - The range in row 5 is worked out with the `duration` of `restoring`
-- `tracking` takes `videoId`, `playbackId` and `duration` over from `restoring`. `position` is `video.currentTime` (read after the move in row 6), `moved` is false, `heldFrom` is `null` except in row 4, and `savedAt` is now
+- `tracking` takes `videoId`, `playbackId` and `duration` over from `restoring`. `position` is `video.currentTime` (read after the move in row 6), `moved` is false, and `savedAt` is now
 - `readyState` is 0 in row 3 where the player has changed the source of the `video` and `emptied` is still to come. A position written then becomes the start of the next video
 - YouTube writes the start position of row 4 while it handles `loadedmetadata`. The answer to the read arrives after that, so `video.currentTime` tells whether there is one
 - Where the read takes so long that playback has gone past 1 second, row 4 matches and nothing is restored
@@ -208,7 +222,7 @@ The range that is saved is `position >= 10` and `duration - position > 20`.
 A save goes through these steps.
 
 1. Where `moved` is false, do nothing
-2. Where `heldFrom` is not `null`, do nothing. `moved` and `savedAt` stay as they are
+2. Where `heldFrom` is not `null` or `forgotten` is true, do nothing. `moved` and `savedAt` stay as they are
 3. Set `moved` to false and `savedAt` to now. Call `chrome.storage.local.set` where `position` is inside the range, and `remove` where it is outside
 4. Where the call fails, say so with `console.error`, once per playback. It is not tried again at the same position. The save after the next move writes the new position
 
@@ -273,20 +287,20 @@ The popup finds the tab in front with `chrome.tabs.query` and asks its `content.
 
 | Message | What `content.js` does |
 |---|---|
-| `{ "type": "current" }` | Answers the `videoId` of its state, or `null` in `idle` |
-| `{ "type": "forget", "videoId": … }` | Where its state holds that `videoId`, goes to `idle` (that `playbackId`) without saving. Then deletes the record of that `videoId`, and answers whether it succeeded |
+| `{ "type": "current" }` | Answers the `videoId` of its state, or `null` in `idle` and where `forgotten` is true |
+| `{ "type": "forget", "videoId": … }` | Where the viewing is of that `videoId`, sets `forgotten` without saving. Then deletes the record of that `videoId`, and answers whether it succeeded |
 
 - A tab without `content.js` gives no answer, and the popup shows no video for it
-- `forget` names the video the popup shows. Where the tab has gone on to another video, the record of the one shown is deleted and the state stays as it is
-- After `forget`, events of the same playback do nothing (the column `idle` of 4.1). The video is recorded again when it is loaded as a new playback, by reloading the page for example, or when another tab plays it
-- Where the deletion fails, that is reported with `console.error`, and `tracking` or `suspended` is taken up again, unless the state has changed meanwhile
+- `forget` names the video the popup shows. Where the tab has gone on to another video, the record of the one shown is deleted and the viewing stays as it is
+- After `forget`, nothing is saved for the rest of the viewing, ads in the middle included. The video is recorded again in a new viewing, by reloading the page for example, or when another tab plays it
+- Where the deletion fails, that is reported with `console.error`, and `forgotten` goes back to false
 
 ## 8. Tests
 
 | Level | Tool | What is checked |
 |---|---|---|
 | T1 | `node:test` | The functions of `resume.js`: the edges of the range (9.9 and 10 seconds, 20 and 20.1 seconds left), the edges of the expiry, records and messages of another form |
-| T2 | `node:test` with a stand-in `video`, `document` and `chrome.storage` | Every cell of the table of 4.1, every row of the table of 5, the steps of 6 and 6.2 (the edge of 10 seconds from a start in the URL and the 24-hour edge included), and the popup with both messages of 7.1. Slow and failed reads, failed `set` and `remove`. That of two tabs on one video the one that moved last keeps its position and a still tab writes nothing, and that closing a still tab after `Delete all` brings no record back, also where an earlier write had failed. A second `emptied` and `loadedmetadata` without an ad, and an ad in the middle that changes `playbackId` or does not |
+| T2 | `node:test` with a stand-in `video`, `document` and `chrome.storage` | Every cell of the table of 4.1, every row of the table of 5, the steps of 6 and 6.2 (the edge of 10 seconds from a start in the URL and the 24-hour edge included), and the popup with both messages of 7.1. Slow and failed reads, failed `set` and `remove`. That of two tabs on one video the one that moved last keeps its position and a still tab writes nothing, and that closing a still tab after `Delete all` brings no record back, also where an earlier write had failed. A second `emptied` and `loadedmetadata` without an ad, and an ad in the middle that changes `playbackId` or does not, with the saves going on, held or stopped as before it |
 | T3 | A real Chrome with a private profile, and a local page that stands in for YouTube | The hand-over between the two worlds, the save of a seek made while paused, the save on closing the page, the restore on opening it again, the popup with its question to the tab, that a second press on `Delete all` deletes nothing, and that nothing runs in an incognito window |
 | T4 | A real Chrome and YouTube, by hand | The table below |
 

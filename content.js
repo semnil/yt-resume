@@ -6,8 +6,12 @@
 //   { name: 'idle', playbackId }
 //   { name: 'restoring', videoId, playbackId, duration }
 //   { name: 'tracking' or 'suspended', videoId, playbackId, duration,
-//     position, moved, heldFrom, savedAt, saveFailed }
+//     position, moved, savedAt, saveFailed }
 let state = idle(null);
+
+// { videoId, heldFrom, forgotten, leftAt } or null (section 4.2). It outlasts an
+// ad that changes the playbackId.
+let viewing = null;
 
 function idle(playbackId) {
   return { name: 'idle', playbackId };
@@ -29,7 +33,7 @@ function stopIfDisconnected() {
 
 /** Section 6. */
 function save(tracked) {
-  if (!tracked.moved || tracked.heldFrom !== null) return;
+  if (!tracked.moved || viewing.heldFrom !== null || viewing.forgotten) return;
   const { videoId, duration, position } = tracked;
   const now = Date.now();
   tracked.moved = false;
@@ -72,12 +76,15 @@ async function restore({ videoId, playbackId, duration }) {
   }
 
   const now = Date.now();
-  const startedElsewhere = video.currentTime > STARTED_POSITION;
-  if (!startedElsewhere) {
+  const started = video.currentTime > STARTED_POSITION;
+  if (!started && !viewing.forgotten) {
     const saved = restorablePosition(items[key], duration, now);
     if (saved !== null) video.currentTime = saved;
   }
   const position = video.currentTime;
+  const cameBack = viewing.leftAt !== null && Math.abs(position - viewing.leftAt) < HELD_DISTANCE;
+  if (started && !cameBack) viewing.heldFrom = position;
+  viewing.leftAt = null;
   state = {
     name: 'tracking',
     videoId,
@@ -85,7 +92,6 @@ async function restore({ videoId, playbackId, duration }) {
     duration,
     position,
     moved: false,
-    heldFrom: startedElsewhere ? position : null,
     savedAt: now,
     saveFailed: false
   };
@@ -112,20 +118,21 @@ function onPlayerEvent(event) {
   const samePlayback = message.playbackId !== null && message.playbackId === state.playbackId;
 
   if (message.type === 'emptied' || message.ad) {
-    onVideoGone();
+    onVideoGone(message.ad);
   } else if (message.type === 'loadedmetadata') {
     if (samePlayback) onVideoBack();
     else onNewPlayback(message);
   } else if (samePlayback && state.name === 'tracking') {
     if (message.position !== state.position) state.moved = true;
     state.position = message.position;
-    if (state.heldFrom !== null && Math.abs(state.position - state.heldFrom) >= HELD_DISTANCE) state.heldFrom = null;
+    if (viewing.heldFrom !== null && Math.abs(state.position - viewing.heldFrom) >= HELD_DISTANCE) viewing.heldFrom = null;
     const passing = message.type === 'timeupdate' || message.type === 'seeking';
     if (!passing || Date.now() - state.savedAt >= SAVE_INTERVAL_MS) save(state);
   }
 }
 
-function onVideoGone() {
+function onVideoGone(ad) {
+  if (ad && viewing && viewing.leftAt === null) viewing.leftAt = state.position ?? Infinity;
   if (state.name === 'restoring') {
     state = idle(null);
   } else if (state.name === 'tracking') {
@@ -138,13 +145,17 @@ function onVideoBack() {
   if (state.name !== 'suspended') return;
   state.savedAt = Date.now();
   state.name = 'tracking';
+  viewing.leftAt = null;
 }
 
 function onNewPlayback({ videoId, playbackId, live, duration }) {
   if (state.name === 'tracking') save(state);
   if (live !== false || videoId === null || playbackId === null || duration === null) {
     state = idle(playbackId);
+    viewing = null;
   } else {
+    const goesOn = viewing?.videoId === videoId && viewing.leftAt !== null;
+    if (!goesOn) viewing = { videoId, heldFrom: null, forgotten: false, leftAt: null };
     restore({ videoId, playbackId, duration });
   }
 }
@@ -156,23 +167,22 @@ function onPageHide() {
 
 /** Section 7.1. Returns whether the answer comes later. */
 function onPopupMessage(message, sender, answer) {
-  if (message.type === 'current') answer(state.videoId ?? null);
+  if (message.type === 'current') answer(viewing?.forgotten ? null : state.videoId ?? null);
   if (message.type !== 'forget') return false;
   forget(message.videoId).then(answer);
   return true;
 }
 
-/** Deletes the record of a video, and stops following it where it is the one of this tab. */
+/** Deletes the record of a video, and saves it no more where it is the one of this tab. */
 async function forget(videoId) {
-  const before = state;
-  const stopped = idle(before.playbackId);
-  if (before.videoId === videoId) state = stopped;
+  const seen = viewing?.videoId === videoId ? viewing : null;
+  if (seen) seen.forgotten = true;
   try {
     await chrome.storage.local.remove(recordKey(videoId));
     return true;
   } catch (error) {
     if (stopIfDisconnected()) return false;
-    if (state === stopped && before.name !== 'restoring') state = before;
+    if (seen) seen.forgotten = false;
     console.error('[yt-resume] Could not delete the position', error);
     return false;
   }

@@ -172,6 +172,10 @@ export class Tab {
     return vm.runInContext('state', this.extension);
   }
 
+  get viewing() {
+    return vm.runInContext('viewing', this.extension);
+  }
+
   /** Dispatches the bridge's event with a detail of the test's own. */
   send(detail) {
     this.document.dispatchEvent(new CustomEvent('yt-resume:player', { detail }));

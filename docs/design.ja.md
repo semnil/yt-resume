@@ -90,7 +90,7 @@ flowchart LR
 |---|---|
 | `type` | 元のイベントの名前 |
 | `videoId` | `getVideoData().video_id` |
-| `playbackId` | `getVideoData().cpn`。再生 1 回ごとに変わる番号。再生前の広告をはさんでも変わらない。途中の広告の前後で変わっても変わらなくても、4.1 節と 5 節の表が成り立つ |
+| `playbackId` | `getVideoData().cpn`。再生 1 回ごとに変わる番号。再生前の広告をはさんでも変わらない。途中の広告の前後で変わっても変わらなくても、4.1 節と 5 節の表、4.2 節の視聴が成り立つ |
 | `live` | `getVideoData().isLive`。配信中・プレミア公開中・始まる前の待機ページで真。アーカイブでは、配信が終わった直後でも偽 |
 | `ad` | `#movie_player` に `ad-showing` クラスがあるか |
 | `position` | `video.currentTime` |
@@ -110,18 +110,17 @@ flowchart LR
 
 ## 4. 状態
 
-`content.js` は、タブごとに 1 つの状態を持つ。
+`content.js` は、タブごとに、1 つの状態と、4.2 節の視聴を持つ。
 
 | 状態 | 意味 | 持つもの |
 |---|---|---|
 | `idle` | 追っている動画が無い | 追わないと決めた再生の `playbackId` (無ければ `null`) |
 | `restoring` | 保存した位置を読んでいる。この間は保存しない | `videoId`・`playbackId`・`duration` |
-| `tracking` | 位置を追い、保存している | `videoId`・`playbackId`・`duration`・`position`・`moved`・`heldFrom`・`savedAt`・`saveFailed` |
+| `tracking` | 位置を追い、保存している | `videoId`・`playbackId`・`duration`・`position`・`moved`・`savedAt`・`saveFailed` |
 | `suspended` | 追っている動画は同じだが、`video` には広告などが入っている | `tracking` と同じ |
 
 - `duration`: `loadedmetadata` のときの長さ。その後は変えない
 - `moved`: 保存の手順 (6 節) を最後に済ませた後に、`position` が変わったか。ほかの位置へ動いてから同じ位置に戻った場合も、真のまま。書き込みに失敗しても、戻さない
-- `heldFrom`: YouTube か URL が再生を始めた位置 (5 節の表の 4)。`tracking` で受けたイベントの位置が、初めてそこから 10 秒以上離れたときに `null` になり、その後は `null` のまま。そのように始まったのでない動画では、始めから `null`
 - `savedAt`: 保存の手順を最後に済ませた時刻
 - `saveFailed`: 書き込みの失敗を、この再生で出したか
 
@@ -153,7 +152,7 @@ stateDiagram-v2
 | 本編の `pause`・`ended`・`seeked`、同じ再生 | 何もしない | 何もしない | 位置を更新して保存 | 何もしない |
 | 本編の `timeupdate`・`seeking`・`pause`・`ended`・`seeked`、別の再生 | 何もしない | 何もしない | 何もしない | 何もしない |
 | `window` の `pagehide` | 何もしない | 何もしない | 保存 | 何もしない |
-| ポップアップが、状態の持つ `videoId` の記録を消させる (7.1 節) | – | `idle` (その番号) へ | 保存せずに `idle` (その番号) へ | `idle` (その番号) へ |
+| ポップアップが、視聴の動画の記録を消させる (7.1 節) | `forgotten` を真に | `forgotten` を真に | 保存せずに `forgotten` を真に | `forgotten` を真に |
 
 - 位置と動画の ID は、`loadedmetadata` で結び付けた組でだけ保存する。URL は使わない
 - `tracking` から出るときの保存は、持っている位置で行う。届いたイベントの位置は、もう次のもののため
@@ -162,6 +161,21 @@ stateDiagram-v2
 - `suspended` から `tracking` へ戻るとき、`position` は変えない。次のイベントで更新する
 - `seeked` で保存するのは、一時停止中のシークの後には、位置を知らせるイベントがもう来ないため
 - `seeking` で位置を更新するのは、Chrome がシーク先のデータを待つ間、行き先を知らせるイベントがほかに無いため。`seeked` の前に、ページを閉じる・動画が替わる・広告が始まると、シーク先の位置を保存する
+
+### 4.2 視聴
+
+視聴は、追っている動画の保存について、もう決めたことを持つ。途中の広告では終わらない。広告の前後で `playbackId` が変わるときも同じ。
+
+| 項目 | 中身 |
+|---|---|
+| `videoId` | その動画 |
+| `heldFrom` | YouTube か URL が再生を始めた位置 (5 節の表の 4)。`tracking` で受けたイベントの位置が、初めてそこから 10 秒以上離れたときに `null` になる。そのように始まったのでない動画では、始めから `null` |
+| `forgotten` | ポップアップが記録を消させたか (7.1 節) |
+| `leftAt` | 広告が入ったときの `position`。状態が位置を持っていなければ無限大。`tracking` に入るたびに `null` になり、次の広告まで `null` のまま |
+
+- 新しい視聴は、`restoring` へ移るたびに始まる。ただし、視聴が同じ動画のもので、`leftAt` が `null` でなければ、広告から戻ったものとして、前の視聴を続ける
+- 最初の `restoring` の前と、`loadedmetadata` で `idle` へ移った後には、視聴は無い
+- ページの中で同じ動画を開き直し、再生前の広告が入った場合は、途中の広告から戻った場合と見分けられない。このときも前の視聴を続ける。開始位置は、5 節の表の 4 のとおりに扱う。消した記録は、ページを読み込み直すか、ほかの動画を再生するまで作らない
 
 ## 5. 復元
 
@@ -172,12 +186,12 @@ stateDiagram-v2
 | 1 | 呼んだときの `restoring` が、もう今の状態でない | 何もしない |
 | 2 | 読み取りが失敗した | `idle` (その番号) へ。`console.error` に出す。前の記録を、新しい位置で上書きしないため |
 | 3 | `#movie_player video` が無い、その `readyState` が 0、または `#movie_player` に `ad-showing` がある | `idle` (`null`) へ。次の本編の `loadedmetadata` でやり直す |
-| 4 | `video.currentTime` が 1 秒より大きい | 移さずに `tracking` へ。`heldFrom` はその位置 |
-| 5 | 記録が無い・形が合わない・180 日を過ぎた・保存できる範囲 (6 節) に無い | 移さずに `tracking` へ |
+| 4 | `video.currentTime` が 1 秒より大きい | 移さずに `tracking` へ。`heldFrom` をその位置にする。ただし、`leftAt` との差が 10 秒より小さければ、広告から戻ったものなので、`heldFrom` を変えない |
+| 5 | `forgotten` が真・記録が無い・形が合わない・180 日を過ぎた・保存できる範囲 (6 節) に無い | 移さずに `tracking` へ |
 | 6 | そのほか | `video.currentTime` に記録の位置を書き、`tracking` へ |
 
 - 5 の範囲は、`restoring` の `duration` で判定する
-- `tracking` に入るときは、`videoId`・`playbackId`・`duration` を `restoring` から引き継ぐ。`position` は `video.currentTime` (6 で移したときは、移した後に読んだ値)、`moved` は偽、`heldFrom` は 4 のほかでは `null`、`savedAt` は今
+- `tracking` に入るときは、`videoId`・`playbackId`・`duration` を `restoring` から引き継ぐ。`position` は `video.currentTime` (6 で移したときは、移した後に読んだ値)、`moved` は偽、`savedAt` は今
 - 3 で `readyState` が 0 なのは、プレーヤーが `video` の中身を差し替え、`emptied` がまだ届いていないとき。このときに位置を書くと、次の動画の開始位置になる
 - 4 の開始位置は、YouTube が `loadedmetadata` の処理の中で書く。読み取りの結果が届くのはその後なので、`video.currentTime` で見分けられる
 - 読み取りに時間がかかり、その間に再生が 1 秒を超えて進むと、4 に当たって復元しない
@@ -208,7 +222,7 @@ sequenceDiagram
 保存は、次の順で行う。
 
 1. `moved` が偽なら、何もしない
-2. `heldFrom` が `null` でなければ、何もしない。`moved` と `savedAt` は変えない
+2. `heldFrom` が `null` でないか、`forgotten` が真なら、何もしない。`moved` と `savedAt` は変えない
 3. `moved` を偽に、`savedAt` を今にする。`position` が範囲の中なら `chrome.storage.local.set`、外なら `remove` を呼ぶ
 4. 失敗したら、`console.error` に、再生 1 回につき 1 回だけ出す。同じ位置では、やり直さない。次に位置が動いたときの保存で、新しい位置を書く
 
@@ -273,20 +287,20 @@ sequenceDiagram
 
 | メッセージ | `content.js` がすること |
 |---|---|
-| `{ "type": "current" }` | 状態の持つ `videoId` を答える。`idle` では `null` |
-| `{ "type": "forget", "videoId": … }` | 状態がその `videoId` を持っていれば、保存せずに `idle` (その番号) へ移る。続けて、その `videoId` の記録を消し、消せたかを答える |
+| `{ "type": "current" }` | 状態の持つ `videoId` を答える。`idle` のときと、`forgotten` が真のときは `null` |
+| `{ "type": "forget", "videoId": … }` | 視聴がその `videoId` のものなら、保存せずに `forgotten` を真にする。続けて、その `videoId` の記録を消し、消せたかを答える |
 
 - `content.js` の無いタブからは返事が無く、ポップアップは動画を出さない
-- `forget` は、ポップアップに出ている動画を名指しする。タブがもう別の動画へ進んでいれば、出ていた動画の記録を消し、状態は変えない
-- `forget` の後は、同じ再生のイベントが来ても何もしない (4.1 節の表の `idle` の列)。ページを読み込み直すなどして、新しい再生として読み込まれたときか、別のタブで再生したときに、また記録する
-- 消すのに失敗したら `console.error` に出す。その間に状態が変わっていなければ、`tracking` か `suspended` に戻る
+- `forget` は、ポップアップに出ている動画を名指しする。タブがもう別の動画へ進んでいれば、出ていた動画の記録を消し、視聴は変えない
+- `forget` の後は、その視聴が終わるまで保存しない。途中の広告をはさんでも同じ。ページを読み込み直すなどして、新しい視聴が始まったときか、別のタブで再生したときに、また記録する
+- 消すのに失敗したら `console.error` に出し、`forgotten` を偽に戻す
 
 ## 8. テスト
 
 | 段階 | 道具 | 確かめること |
 |---|---|---|
 | T1 | `node:test` | `resume.js` の関数。範囲の境目 (9.9・10 秒、残り 20・20.1 秒)、期限の境目、形の合わない記録とメッセージ |
-| T2 | `node:test` と、偽の `video`・`document`・`chrome.storage` | 4.1 節の表の全部のます目、5 節の表の全部の行、6 節と 6.2 節の手順 (URL の開始位置から 10 秒の境目と、24 時間の境目を含む)、ポップアップと 7.1 節の 2 つのメッセージ。読み取りの遅れと失敗、`set` と `remove` の失敗。同じ動画の 2 つのタブで、最後に動いたほうの位置が残り、動いていないタブは書かないこと。`すべて消す` の後に、止まったタブを閉じても記録が戻らないこと。この 2 つは、前の書き込みが失敗していた場合も含める。広告なしで `emptied` と `loadedmetadata` がもう一度来る場合と、途中の広告の前後で `playbackId` が変わる場合と変わらない場合 |
+| T2 | `node:test` と、偽の `video`・`document`・`chrome.storage` | 4.1 節の表の全部のます目、5 節の表の全部の行、6 節と 6.2 節の手順 (URL の開始位置から 10 秒の境目と、24 時間の境目を含む)、ポップアップと 7.1 節の 2 つのメッセージ。読み取りの遅れと失敗、`set` と `remove` の失敗。同じ動画の 2 つのタブで、最後に動いたほうの位置が残り、動いていないタブは書かないこと。`すべて消す` の後に、止まったタブを閉じても記録が戻らないこと。この 2 つは、前の書き込みが失敗していた場合も含める。広告なしで `emptied` と `loadedmetadata` がもう一度来る場合と、途中の広告の前後で `playbackId` が変わる場合と変わらない場合。広告の後も、保存を続ける・待つ・しないが、広告の前と同じこと |
 | T3 | 専用のプロファイルの本物の Chrome と、YouTube の代わりをする手元のページ | 2 つの世界の受け渡し、一時停止中のシークの保存、ページを閉じるときの保存、開き直したときの復元、ポップアップとタブのやり取り、`すべて消す` を続けて 2 回押しても何も消えないこと、シークレット ウィンドウで動かないこと |
 | T4 | 本物の Chrome と YouTube。手で行う | 下の表 |
 

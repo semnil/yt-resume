@@ -43,7 +43,7 @@ describe('4.1 the table of events and states', () => {
   });
   const saved = (event) => ({ name: 'tracking', playbackId: 'P1', writes: [set(51)], items: { position: event.position } });
   const removed = { name: 'remove', key: KEY_A, t: undefined };
-  const forgotten = () => ({ name: 'idle', playbackId: 'P1', writes: [removed] });
+  const forgotten = STATES.map((name) => () => ({ name, playbackId: 'P1', writes: [removed] }));
   const rows = [
     {
       name: 'emptied, or any event with an ad',
@@ -103,9 +103,9 @@ describe('4.1 the table of events and states', () => {
       cells: [null, null, () => ({ name: 'tracking', playbackId: 'P1', writes: [set(50)] }), null]
     },
     {
-      name: 'the popup has the record of the video held deleted',
+      name: 'the popup has the record of the video of the viewing deleted',
       events: ['forget'],
-      cells: [forgotten, forgotten, forgotten, forgotten]
+      cells: forgotten
     }
   ];
 
@@ -251,7 +251,10 @@ describe('5 restoring', () => {
       assert.equal(tab.video.currentTime, expected);
       assert.deepEqual(plain(tab.state), {
         name: 'tracking', videoId: VIDEO_A, playbackId: 'P1', duration: 1000,
-        position: expected, moved: false, heldFrom: start > 1 ? start : null, savedAt: NOW + 700, saveFailed: false
+        position: expected, moved: false, savedAt: NOW + 700, saveFailed: false
+      });
+      assert.deepEqual(plain(tab.viewing), {
+        videoId: VIDEO_A, heldFrom: start > 1 ? start : null, forgotten: false, leftAt: null
       });
       tab.close();
       assert.deepEqual(world.writes(), []);
@@ -496,8 +499,18 @@ describe('7.1 what the popup asks', () => {
     tab.open(VIDEO_A, 'P1');
     assert.equal(await forget(world, tab), true);
     assert.equal(tab.video.currentTime, 0);
-    assert.deepEqual(plain(tab.state), { name: 'idle', playbackId: 'P1' });
+    tab.play(20);
+    tab.close();
+    await world.flush();
     assert.equal(KEY_A in world.data, false);
+  });
+
+  test('current after forget: no video, until the next viewing', async () => {
+    const { world, tab } = await tracking();
+    await forget(world, tab);
+    assert.equal(await tab.ask({ type: 'current' }), null);
+    tab.open(VIDEO_A, 'P2');
+    assert.equal(await tab.ask({ type: 'current' }), VIDEO_A);
   });
 
   test('forget of a video the tab has left: the tab goes on recording its own', async () => {
@@ -527,7 +540,7 @@ describe('7.1 what the popup asks', () => {
     assert.equal(KEY_A in world.data, false);
   });
 
-  test('a failed forget does not bring back a state that another one has replaced', async () => {
+  test('a failed forget leaves the video the tab has gone on to as it is', async () => {
     const { world, tab } = await tracking();
     world.failNext('remove');
     const answer = tab.ask({ type: 'forget', videoId: VIDEO_A });
@@ -538,14 +551,17 @@ describe('7.1 what the popup asks', () => {
     assert.equal(tab.video.currentTime, 50);
   });
 
-  test('a failed forget while the record is being read leaves the tab in idle', async () => {
+  test('a failed forget while the record is being read: the video is not moved, and is recorded on', async () => {
     const world = new World({ [KEY_A]: record(300), prunedAt: NOW });
     const tab = world.tab();
     tab.open(VIDEO_A, 'P1');
     world.failNext('remove');
     assert.equal(await forget(world, tab), false);
-    assert.deepEqual(plain(tab.state), { name: 'idle', playbackId: 'P1' });
+    assert.equal(tab.video.currentTime, 0);
     assert.equal(world.data[KEY_A].t, 300);
+    tab.seek(100);
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 100);
   });
 });
 
