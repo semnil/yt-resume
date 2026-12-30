@@ -1,0 +1,44 @@
+{
+  "lang": {
+    "message": "en",
+    "description": "The language of this catalog, for the lang attribute of the popup"
+  },
+  "extName": {
+    "message": "YT Resume",
+    "description": "Name of the extension"
+  },
+  "extDescription": {
+    "message": "Plays YouTube videos from where you stopped watching, even with YouTube's watch history turned off.",
+    "description": "Description of the extension (132 characters at most)"
+  },
+  "savedCount": {
+    "message": "Videos with a saved position: $COUNT$",
+    "description": "The number shown in the popup",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "countUnreadable": {
+    "message": "Could not read the saved positions.",
+    "description": "Shown in place of the number"
+  },
+  "deleteAll": {
+    "message": "Delete all",
+    "description": "Button that asks for a confirmation"
+  },
+  "confirmDelete": {
+    "message": "Delete",
+    "description": "Button that deletes every record"
+  },
+  "cancelDelete": {
+    "message": "Cancel",
+    "description": "Button that goes back without deleting"
+  },
+  "deleteFailed": {
+    "message": "Could not delete the saved positions.",
+    "description": "Shown where the deletion failed"
+  }
+}

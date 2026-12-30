@@ -1,0 +1,35 @@
+{
+  "lang": {
+    "message": "ja"
+  },
+  "extName": {
+    "message": "YT Resume"
+  },
+  "extDescription": {
+    "message": "YouTube の動画を、見るのをやめた位置から再生します。YouTube の再生履歴をオフにしていても働きます。"
+  },
+  "savedCount": {
+    "message": "位置を保存している動画: $COUNT$ 本",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
+    }
+  },
+  "countUnreadable": {
+    "message": "保存した位置を読めませんでした。"
+  },
+  "deleteAll": {
+    "message": "すべて消す"
+  },
+  "confirmDelete": {
+    "message": "消す"
+  },
+  "cancelDelete": {
+    "message": "やめる"
+  },
+  "deleteFailed": {
+    "message": "保存した位置を消せませんでした。"
+  }
+}

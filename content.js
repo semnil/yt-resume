@@ -1,0 +1,154 @@
+// content.js — Runs in the extension's world, after resume.js. Holds the state
+// of the tab, and saves, restores and deletes old records.
+'use strict';
+
+// One of (section 4):
+//   { name: 'idle', playbackId }
+//   { name: 'restoring', videoId, playbackId, duration }
+//   { name: 'tracking' or 'suspended', videoId, playbackId, duration,
+//     position, handledPosition, savedAt, saveFailed }
+let state = idle(null);
+
+function idle(playbackId) {
+  return { name: 'idle', playbackId };
+}
+
+/** Whether the extension that injected this script is still there (section 6.3). */
+function isConnected() {
+  return Boolean(chrome.runtime?.id);
+}
+
+/** Stops for good once the extension is gone. Returns whether it is. */
+function stopIfDisconnected() {
+  if (isConnected()) return false;
+  document.removeEventListener(PLAYER_EVENT, onPlayerEvent);
+  window.removeEventListener('pagehide', onPageHide);
+  state = idle(null);
+  return true;
+}
+
+/** Section 6. */
+function save(tracked) {
+  const { videoId, duration, position } = tracked;
+  if (position === tracked.handledPosition) return;
+  const now = Date.now();
+  tracked.handledPosition = position;
+  tracked.savedAt = now;
+  const key = recordKey(videoId);
+  const write = isSavedRange(position, duration)
+    ? chrome.storage.local.set({ [key]: { t: position, u: now } })
+    : chrome.storage.local.remove(key);
+  write.catch((error) => {
+    if (stopIfDisconnected() || tracked.saveFailed) return;
+    tracked.saveFailed = true;
+    console.error('[yt-resume] Could not save the position', error);
+  });
+}
+
+/** Section 5. */
+async function restore({ videoId, playbackId, duration }) {
+  const restoring = { name: 'restoring', videoId, playbackId, duration };
+  state = restoring;
+
+  const key = recordKey(videoId);
+  let items = null;
+  let failure = null;
+  try {
+    items = await chrome.storage.local.get([key, PRUNED_AT_KEY]);
+  } catch (error) {
+    failure = error;
+  }
+  if (stopIfDisconnected() || state !== restoring) return;
+  if (failure) {
+    state = idle(playbackId);
+    console.error('[yt-resume] Could not read the saved position', failure);
+    return;
+  }
+
+  const video = document.querySelector('#movie_player video');
+  if (!video || video.readyState === 0 || video.closest('#movie_player').classList.contains('ad-showing')) {
+    state = idle(null);
+    return;
+  }
+
+  const now = Date.now();
+  if (video.currentTime <= STARTED_POSITION) {
+    const saved = restorablePosition(items[key], duration, now);
+    if (saved !== null) video.currentTime = saved;
+  }
+  const position = video.currentTime;
+  state = {
+    name: 'tracking',
+    videoId,
+    playbackId,
+    duration,
+    position,
+    handledPosition: position,
+    savedAt: now,
+    saveFailed: false
+  };
+  if (isPruneDue(items[PRUNED_AT_KEY], now)) await prune();
+}
+
+/** Section 6.2. */
+async function prune() {
+  try {
+    const keys = keysToPrune(await chrome.storage.local.get(null), Date.now());
+    if (keys.length > 0) await chrome.storage.local.remove(keys);
+    await chrome.storage.local.set({ [PRUNED_AT_KEY]: Date.now() });
+  } catch (error) {
+    if (stopIfDisconnected()) return;
+    console.error('[yt-resume] Could not delete the old records', error);
+  }
+}
+
+/** The table of section 4.1, from its top row. */
+function onPlayerEvent(event) {
+  if (stopIfDisconnected()) return;
+  const message = parsePlayerMessage(event.detail);
+  if (!message) return;
+  const samePlayback = message.playbackId !== null && message.playbackId === state.playbackId;
+
+  if (message.type === 'emptied' || message.ad) {
+    onVideoGone();
+  } else if (message.type === 'loadedmetadata') {
+    if (samePlayback) onVideoBack();
+    else onNewPlayback(message);
+  } else if (samePlayback && state.name === 'tracking') {
+    state.position = message.position;
+    const passing = message.type === 'timeupdate' || message.type === 'seeking';
+    if (!passing || Date.now() - state.savedAt >= SAVE_INTERVAL_MS) save(state);
+  }
+}
+
+function onVideoGone() {
+  if (state.name === 'restoring') {
+    state = idle(null);
+  } else if (state.name === 'tracking') {
+    save(state);
+    state.name = 'suspended';
+  }
+}
+
+function onVideoBack() {
+  if (state.name !== 'suspended') return;
+  state.savedAt = Date.now();
+  state.name = 'tracking';
+}
+
+function onNewPlayback({ videoId, playbackId, live, duration }) {
+  if (state.name === 'tracking') save(state);
+  if (live !== false || videoId === null || playbackId === null || duration === null) {
+    state = idle(playbackId);
+  } else {
+    restore({ videoId, playbackId, duration });
+  }
+}
+
+function onPageHide() {
+  if (stopIfDisconnected()) return;
+  if (state.name === 'tracking') save(state);
+}
+
+document.addEventListener(PLAYER_EVENT, onPlayerEvent);
+window.addEventListener('pagehide', onPageHide);
