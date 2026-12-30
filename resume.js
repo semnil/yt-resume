@@ -17,6 +17,8 @@ const MIN_REMAINING = 20;
 // Seconds. A video past this when the saved position arrives was started
 // somewhere else by YouTube or the URL.
 const STARTED_POSITION = 1;
+// Seconds. How far from there the video has to be before anything is saved.
+const HELD_DISTANCE = 10;
 
 const SAVE_INTERVAL_MS = 5000;
 const RECORD_LIFETIME_MS = 180 * DAY_MS;

@@ -22,12 +22,30 @@
     }
   },
   "countUnreadable": {
-    "message": "Could not read the saved positions.",
+    "message": "Could not read the saved positions. Open this popup again.",
     "description": "Shown in place of the number"
+  },
+  "tabVideoPosition": {
+    "message": "The video in this tab: $POSITION$",
+    "description": "The saved position of the video in the tab in front",
+    "placeholders": {
+      "position": {
+        "content": "$1",
+        "example": "50:53"
+      }
+    }
+  },
+  "forget": {
+    "message": "Delete the position of this video",
+    "description": "Button that deletes the record of the video in the tab in front"
   },
   "deleteAll": {
     "message": "Delete all",
     "description": "Button that asks for a confirmation"
+  },
+  "deleteAllQuestion": {
+    "message": "Delete the saved position of every video? This cannot be undone.",
+    "description": "Shown where the button was, above confirmDelete and cancelDelete"
   },
   "confirmDelete": {
     "message": "Delete",
@@ -38,7 +56,17 @@
     "description": "Button that goes back without deleting"
   },
   "deleteFailed": {
-    "message": "Could not delete the saved positions.",
+    "message": "Could not delete the saved positions. Try again.",
     "description": "Shown where the deletion failed"
+  },
+  "expiry": {
+    "message": "Expires: $DAYS$ days after the last save",
+    "description": "How long a position is kept",
+    "placeholders": {
+      "days": {
+        "content": "$1",
+        "example": "180"
+      }
+    }
   }
 }

@@ -8,6 +8,20 @@ const KEY_A = keyOf(VIDEO_A);
 const KEY_B = keyOf(VIDEO_B);
 const worldWith = (data = {}) => new World({ prunedAt: NOW, ...data });
 
+/** An ad in the middle. YouTube goes back to the position at the loadedmetadata, or only after the record has been read. */
+async function adInTheMiddle(world, tab, { playbackId, back, during = async () => {} }) {
+  const videoId = tab.playback.video_id;
+  const position = tab.video.currentTime;
+  tab.ads(1, videoId, playbackId);
+  await world.flush();
+  await during();
+  tab.empty(videoId, playbackId);
+  tab.loaded(1000, back === 'at the loadedmetadata' ? position : undefined);
+  await world.flush();
+  if (back !== 'at the loadedmetadata') tab.seek(position);
+  await world.flush();
+}
+
 describe('ads', () => {
   for (const slow of [false, true]) {
     test(`before the video, with a ${slow ? 'slow' : 'fast'} read`, async () => {
@@ -69,8 +83,145 @@ describe('ads', () => {
         assert.equal(world.data[KEY_A].t, position + 7);
         assert.ok(world.writes().every((write) => write.name === 'set' && write.argument[KEY_A].t >= 290));
       });
+
+      for (const [left, expected] of [[305.75, 300], [306, 306]]) {
+        test(`in the middle, ${playbackId}, started at 296 in the URL and left at ${left}, YouTube goes back ${back}`, async () => {
+          const world = worldWith({ [KEY_A]: record(300) });
+          const tab = world.tab();
+          tab.open(VIDEO_A, 'P1', 1000, 296);
+          await world.flush();
+          tab.play(6);
+          await adInTheMiddle(world, tab, { playbackId, back });
+          tab.play(left - 302);
+          tab.close();
+          await world.flush();
+          assert.equal(world.data[KEY_A].t, expected);
+        });
+      }
+
+      for (const when of ['before', 'during', 'after']) {
+        test(`in the middle, ${playbackId}, the record deleted ${when} it, YouTube goes back ${back}`, async () => {
+          const world = worldWith();
+          const tab = world.tab();
+          const forget = async () => {
+            tab.ask({ type: 'forget', videoId: VIDEO_A });
+            await world.flush();
+            assert.equal(KEY_A in world.data, false);
+          };
+          tab.open(VIDEO_A, 'P1');
+          await world.flush();
+          tab.seek(300);
+          await world.flush();
+          assert.equal(world.data[KEY_A].t, 300);
+          if (when === 'before') await forget();
+          tab.play(2);
+          await adInTheMiddle(world, tab, { playbackId, back, during: when === 'during' ? forget : undefined });
+          if (when === 'after') await forget();
+          for (let ads = 0; ads < 2; ads++) {
+            tab.play(12);
+            await adInTheMiddle(world, tab, { playbackId: playbackId === 'P1' ? 'P1' : `P3${ads}`, back });
+          }
+          tab.play(12);
+          tab.close();
+          await world.flush();
+          assert.equal(KEY_A in world.data, false);
+
+          tab.open(VIDEO_B, 'P4');
+          tab.open(VIDEO_A, 'P5');
+          await world.flush();
+          assert.equal(tab.video.currentTime, 0);
+          tab.seek(50);
+          await world.flush();
+          assert.equal(world.data[KEY_A].t, 50);
+        });
+      }
     }
   }
+
+  for (const [left, start, played, expected] of [
+    [500, undefined, 3, 503], [500, 60, 9.75, 500], [500, 60, 10, 70], [70, 60, 3, 70], [69.75, 60, 3, 63]
+  ]) {
+    test(`before a video left at ${left} and opened again within the page at ${start}, for ${played} seconds`, async () => {
+      const world = worldWith();
+      const tab = world.tab();
+      tab.open(VIDEO_A, 'P1');
+      await world.flush();
+      tab.seek(left);
+      tab.ads(1, VIDEO_A, 'P2');
+      tab.open(VIDEO_A, 'P2', 1000, start);
+      await world.flush();
+      assert.equal(tab.video.currentTime, start ?? left);
+      tab.play(played);
+      tab.close();
+      await world.flush();
+      assert.equal(world.data[KEY_A].t, expected);
+    });
+  }
+
+  test('another one before the record has been read: what was decided before stays', async () => {
+    const world = worldWith({ [KEY_A]: record(300) });
+    const tab = world.tab();
+    tab.open(VIDEO_A, 'P1', 1000, 296);
+    await world.flush();
+    tab.play(6);
+    tab.ads(1, VIDEO_A, 'P2');
+    tab.open(VIDEO_A, 'P2', 1000, 302);
+    tab.ads(1, VIDEO_A, 'P3');
+    tab.open(VIDEO_A, 'P3', 1000, 302);
+    await world.flush();
+    tab.play(3.75);
+    tab.pause();
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 300);
+    tab.play(0.25);
+    tab.close();
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 306);
+  });
+
+  for (const [name, between] of [
+    ['an ad in the middle', (tab) => {
+      tab.ads(1);
+      tab.open(VIDEO_A, 'P1', 1000, 300);
+    }],
+    ['an ad and a live stream', (tab) => {
+      tab.ads(1, VIDEO_B, 'P2');
+      tab.empty(VIDEO_B, 'P2', { live: true });
+      tab.loaded();
+    }]
+  ]) {
+    test(`the record deleted, then ${name}, then the video opened again without an ad: it is recorded`, async () => {
+      const world = worldWith();
+      const tab = world.tab();
+      tab.open(VIDEO_A, 'P1');
+      await world.flush();
+      tab.seek(300);
+      await world.flush();
+      tab.ask({ type: 'forget', videoId: VIDEO_A });
+      await world.flush();
+      between(tab);
+      await world.flush();
+      assert.equal(KEY_A in world.data, false);
+      tab.open(VIDEO_A, 'P3');
+      await world.flush();
+      tab.seek(50);
+      await world.flush();
+      assert.equal(world.data[KEY_A].t, 50);
+    });
+  }
+
+  test('right after a video started in the URL, before its record has been read', async () => {
+    const world = worldWith({ [KEY_A]: record(300) });
+    const tab = world.tab();
+    tab.open(VIDEO_A, 'P1', 1000, 5);
+    tab.ads(1, VIDEO_A, 'P2');
+    tab.open(VIDEO_A, 'P2', 1000, 5);
+    await world.flush();
+    tab.play(9.75);
+    tab.close();
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 300);
+  });
 
   test('the page is closed during an ad in the middle', async () => {
     const world = worldWith();
@@ -296,7 +447,8 @@ for (const failed of [false, true]) {
 
 // Random walks through the same kinds of steps, against what section 1 promises:
 // a video opened again starts where it was left, and the record of a video holds
-// its own last position. The seeds are fixed.
+// its own last position, but not within 10 seconds of a start somewhere else nor
+// after the popup had it deleted. The seeds are fixed.
 describe('random walks', () => {
   const LENGTHS = { [VIDEO_A]: 1000, [VIDEO_B]: 600, [VIDEO_C]: 25 };
   const isSaved = (position, duration) => position >= 10 && duration - position > 20;
@@ -321,13 +473,19 @@ describe('random walks', () => {
     let playbacks = 0;
     const newPlayback = () => `P${++playbacks}`;
     const tabs = Array.from({ length: tabCount }, (_, i) => ({
-      owner: `tab${i}`, tab: world.tab(`tab${i}`), videoId: null, moved: false
+      owner: `tab${i}`, tab: world.tab(`tab${i}`), videoId: null, moved: false, heldFrom: null, forgotten: false
     }));
     const context = (what) => `seed ${seed}, ${what}\n${trace.join('\n')}`;
 
+    /** A new viewing, started by YouTube or the URL where `heldFrom` is a number. */
+    const begin = (entry, heldFrom) => Object.assign(entry, { moved: false, heldFrom, forgotten: false });
+    const moveTo = (entry, position) => {
+      entry.moved = true;
+      if (Math.abs(position - entry.heldFrom) >= 10) entry.heldFrom = null;
+    };
     /** The place this tab is at becomes the record, where the tab has moved. */
     const settle = (entry) => {
-      if (!entry.moved) return;
+      if (!entry.moved || entry.heldFrom !== null || entry.forgotten) return;
       const position = entry.tab.video.currentTime;
       expected[entry.videoId] = isSaved(position, LENGTHS[entry.videoId]) ? position : undefined;
       entry.moved = false;
@@ -341,11 +499,12 @@ describe('random walks', () => {
       const { tab } = entry;
       const length = LENGTHS[entry.videoId];
       const action = entry.videoId
-        ? pick(['open', 'open', 'play', 'play', 'seek', 'back', 'ad', 'reload', 'close', 'end'])
+        ? pick(['open', 'open', 'play', 'play', 'seek', 'back', 'ad', 'reload', 'close', 'end', 'forget'])
         : 'open';
       trace.push(`${entry.owner} ${action} ${entry.videoId} ${tab.video.currentTime}`);
       if (action === 'open') {
         const left = entry.videoId;
+        const leftAt = tab.video.currentTime;
         settle(entry);
         entry.videoId = pick(Object.keys(LENGTHS));
         const duration = LENGTHS[entry.videoId];
@@ -354,7 +513,8 @@ describe('random walks', () => {
         // The player may pass another video on the way, before its record has been read.
         const passing = next() < 0.3;
         if (passing) tab.open(pick(Object.keys(LENGTHS)), newPlayback());
-        if (next() < 0.3) tab.ads(1 + below(2), entry.videoId, playbackId);
+        const ads = next() < 0.3;
+        if (ads) tab.ads(1 + below(2), entry.videoId, playbackId);
         tab.change(entry.videoId, playbackId);
         if (passing) await world.flush();
         tab.emptied();
@@ -366,11 +526,18 @@ describe('random walks', () => {
         await world.flush();
         const from = start === undefined ? expected[entry.videoId] ?? played : played;
         assert.equal(tab.video.currentTime, from, context('restored'));
+        // The same video after an ad: the viewing goes on, but a start far from where it was counts.
+        if (!passing && ads && left === entry.videoId) {
+          entry.moved = false;
+          if (start !== undefined && Math.abs(from - leftAt) >= 10) entry.heldFrom = from;
+        } else {
+          begin(entry, start === undefined ? null : from);
+        }
       } else if (action === 'play') {
         if (tab.video.currentTime === length) continue;
         tab.play(1 + below(12));
         tab.pause();
-        entry.moved = true;
+        moveTo(entry, tab.video.currentTime);
         settle(entry);
         await world.flush();
         check(entry.videoId, 'played');
@@ -382,15 +549,16 @@ describe('random walks', () => {
           tab.media('pause');
           tab.media('ended');
         }
-        entry.moved = true;
+        moveTo(entry, position);
         settle(entry);
         await world.flush();
         check(entry.videoId, 'moved');
       } else if (action === 'back') {
         const position = tab.video.currentTime;
-        tab.startSeek(position < length / 2 ? length : 0);
+        const away = position < length / 2 ? length : 0;
+        tab.startSeek(away);
         tab.seek(position);
-        entry.moved = true;
+        moveTo(entry, away);
         settle(entry);
         await world.flush();
         check(entry.videoId, 'back');
@@ -398,16 +566,25 @@ describe('random walks', () => {
         tab.close();
         await world.flush();
         check(entry.videoId, 'closed');
-        Object.assign(entry, { tab: world.tab(entry.owner), videoId: null, moved: false });
+        Object.assign(entry, { tab: world.tab(entry.owner), videoId: null });
+        begin(entry, null);
+      } else if (action === 'forget') {
+        tab.ask({ type: 'forget', videoId: entry.videoId });
+        await world.flush();
+        expected[entry.videoId] = undefined;
+        entry.forgotten = true;
+        check(entry.videoId, 'forgotten');
       } else {
         const position = tab.video.currentTime;
         if (position <= 1) continue;
-        const playbackId = action === 'ad' && next() < 0.5 ? newPlayback() : tab.playback.cpn;
+        const playbackBefore = tab.playback.cpn;
+        const playbackId = action === 'ad' && next() < 0.5 ? newPlayback() : playbackBefore;
         if (action === 'ad') tab.ads(1, entry.videoId, playbackId);
         tab.empty(entry.videoId, playbackId);
         tab.loaded(length, position);
         await world.flush();
         assert.equal(tab.video.currentTime, position, context(action));
+        check(entry.videoId, action);
       }
     }
     for (const { tab } of tabs) assert.deepEqual(tab.errors, [], context('errors'));

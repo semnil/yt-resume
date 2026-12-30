@@ -9,10 +9,10 @@ Chrome extension (Manifest V3) that remembers where you stopped watching a YouTu
 ## Features
 
 - **Saves the position by itself**: While a video plays, its position is saved every 5 seconds, and when you pause, seek, go to another video or close the page
-- **Goes back to it by itself**: Open the same video again and it plays from the saved position. A URL that names a start (`&t=60s`) comes first
+- **Goes back to it by itself**: Open the same video again and it plays from the saved position. A URL that names a start (`&t=60s`) comes first, and the earlier position stays until you have moved 10 seconds from there
 - **Leaves ads and live streams alone**: The position of an ad is never taken for a position of the video, and a stream on air or a premiere being shown is not recorded. Their archives are
 - **Starts over once you have watched it**: A video watched to within 20 seconds of its end plays from the start the next time
-- **Keeps little, and only here**: The video ID, the position and the time it was saved stay in this Chrome. A record that has not been used for 180 days is no longer used, and is deleted when you open a video, at most once in 24 hours. The popup deletes all of them
+- **Keeps little, and only here**: The video ID, the position and the time it was saved stay in this Chrome. A record that has not been used for 180 days is no longer used, and is deleted when you open a video, at most once in 24 hours. The popup deletes the one of the video you are watching, or all of them
 - **English / Japanese**: Follows the browser's language, and English for any other language
 - **No external dependencies**: No npm packages, no CDN
 
@@ -29,7 +29,10 @@ It needs Chrome 111 or later.
 
 Watch videos as usual. There is nothing to set.
 
-The popup shows how many videos have a saved position. **Delete all** deletes them after you confirm. A video that is playing in a tab is recorded again as it goes on.
+The popup shows how many videos have a saved position, and deletes them:
+
+- **Delete the position of this video** is there when the video in the tab in front has a saved position. The video is not recorded again while it goes on playing. Reload the page to have it recorded again
+- **Delete all** deletes every position after you confirm. A video that is playing in a tab is recorded again as it goes on
 
 To watch a video from the start, press `0` on the YouTube player.
 
@@ -100,6 +103,8 @@ yt-resume/
 - **Another computer**: Saved positions are not shared with another computer or another Chrome profile
 - **Shorts and embedded players**: Shorts, previews in a list, YouTube Music and players embedded in other sites are not handled
 - **A tab opened during a broadcast**: After the live stream or the premiere ends, the position of its archive is not saved in that tab until the page is reloaded or opened again
+- **`&t=0s` and `&t=1s`**: A URL with one of these plays from the saved position, as one without a start does
+- **The number of videos**: There is no limit of its own, and nothing to set. About 190,000 positions fit in the 10 MB Chrome gives an extension, and half as many in the 5 MB of Chrome 113 and earlier. Once that is full, new positions cannot be saved until some are deleted or expire. The positions already saved stay
 - **After an update of the extension**: It does nothing in the tabs already open until each page is reloaded
 
 The full list is in [docs/design.md](docs/design.md), "Limitations".

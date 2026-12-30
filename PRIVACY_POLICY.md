@@ -27,8 +27,9 @@ The title, the channel and the URL of a video are not stored.
 
 ## How Long It Is Kept
 
-- The record of a video is deleted when you watch it to within 20 seconds of its end, or go back to its first 10 seconds.
+- The record of a video is deleted when you watch it to within 20 seconds of its end, or go back to its first 10 seconds. Where a URL or YouTube started the video somewhere other than the beginning, this applies once you have moved 10 seconds from there.
 - A record older than 180 days is no longer used. It is deleted when you open a video on YouTube, at most once in 24 hours.
+- **Delete the position of this video** in the popup deletes the record of the video in the tab in front at once. That video is not recorded again until it is loaded again, or played in another tab.
 - **Delete all** in the popup deletes every record at once. A video still playing in a tab is recorded again as it goes on.
 - Uninstalling the extension removes all of its data.
 

@@ -155,7 +155,9 @@ export class Tab {
       } catch { /* sent malformed by a test */ }
     });
     this.window = new EventTarget();
-    this.chrome = { runtime: { id: 'extension' }, storage: world.storage(owner) };
+    this.messageListeners = [];
+    const onMessage = { addListener: (listener) => this.messageListeners.push(listener) };
+    this.chrome = { runtime: { id: 'extension', onMessage }, storage: world.storage(owner) };
 
     const console = { error: (...args) => this.errors.push(args.map(String).join(' ')) };
     const { document, window, chrome } = this;
@@ -170,9 +172,21 @@ export class Tab {
     return vm.runInContext('state', this.extension);
   }
 
+  get viewing() {
+    return vm.runInContext('viewing', this.extension);
+  }
+
   /** Dispatches the bridge's event with a detail of the test's own. */
   send(detail) {
     this.document.dispatchEvent(new CustomEvent('yt-resume:player', { detail }));
+  }
+
+  /** As chrome.tabs.sendMessage: the answer of content.js, which may come later. */
+  ask(message) {
+    return new Promise((resolve) => {
+      const later = this.messageListeners.map((listener) => listener(plain(message), {}, (answer) => resolve(plain(answer))));
+      if (!later.includes(true)) resolve();
+    });
   }
 
   media(type) {
