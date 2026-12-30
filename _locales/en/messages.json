@@ -44,5 +44,15 @@
   "deleteFailed": {
     "message": "Could not delete the saved positions. Try again.",
     "description": "Shown where the deletion failed"
+  },
+  "expiry": {
+    "message": "Expires: $DAYS$ days after the last save",
+    "description": "How long a position is kept",
+    "placeholders": {
+      "days": {
+        "content": "$1",
+        "example": "180"
+      }
+    }
   }
 }

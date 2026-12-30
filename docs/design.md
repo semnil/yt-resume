@@ -10,7 +10,7 @@ A Chrome extension (Manifest V3) that remembers where you stopped watching a You
 
 - While a video plays, its position is saved in this Chrome
 - When the same video is opened again, playback moves to the saved position by itself and goes on from there
-- The popup shows how many videos have a saved position, and deletes all of them
+- The popup shows how many videos have a saved position and how long a position is kept, and deletes all of them
 
 ### 1.2 What it covers
 
@@ -34,6 +34,7 @@ A Chrome extension (Manifest V3) that remembers where you stopped watching a You
 - The position is saved every 5 seconds, and on a pause, a seek, a change of video and the closing of the page. When Chrome or the computer crashes, about the last 5 seconds are lost
 - `&t=0` and `&t=1` are not told apart from a URL that names no start
 - Where YouTube or the URL started the video somewhere other than the beginning, nothing is saved until the position is 10 seconds or more away from that start. A video closed, or watched to its end, before that keeps its earlier record
+- The extension sets no limit on the number of records. Where the space Chrome gives `chrome.storage.local` is full, saves fail (section 6): a video without a record gets none, and one with a record can stay at its earlier position. No record is deleted to make room
 - Positions are not shared with another computer or another Chrome profile
 - Where two tabs play the same video, the position of the tab that moved last is kept
 - A tab opened during a live stream or a premiere does not save the position of its archive after the broadcast ends, until the page is reloaded or opened again. The position watched during the broadcast is not carried over to the archive
@@ -48,7 +49,7 @@ A Chrome extension (Manifest V3) that remembers where you stopped watching a You
 | `page-bridge.js` | The page's own world (`"world": "MAIN"`), `document_start` | Reads the state of the player and sends it to `content.js`. Decides nothing and saves nothing |
 | `resume.js` | The extension's world, `document_start` | The constants, and the functions whose answer depends on their arguments alone (whether to save, whether to restore, whether a record is too old). Touches neither Chrome's APIs nor the DOM |
 | `content.js` | The extension's world, after `resume.js` | Holds the state; saves, restores and deletes old records |
-| `popup.html`, `popup.css`, `popup.js` | The popup | The number of videos with a saved position, and deleting all of them. Loads `resume.js` for the form of the keys |
+| `popup.html`, `popup.css`, `popup.js` | The popup | The number of videos with a saved position, and deleting all of them. Loads `resume.js` for the form of the keys and the lifetime of the records |
 
 There is no service worker, no build step and no external library.
 
@@ -253,9 +254,10 @@ From the top:
 |---|---|
 | The number | The number of keys starting with `v:`, updated on `chrome.storage.onChanged`. Where it cannot be read, the popup says so in its place |
 | `Delete all` | Asks in its place whether to delete the position of every video, which cannot be undone, with `Delete` and `Cancel` below the question. `Delete` deletes every key starting with `v:`. `Delete all` is disabled while the number is 0 or has not been read |
+| The expiry | How many days after its last save a position expires |
 
 - The question covers the whole area of `Delete all`, so a second press at the same place presses nothing
-- Where a deletion fails, the popup says so. That text and the one for a number that cannot be read say what to do next
+- Where a deletion fails, the popup says so above the expiry. That text and the one for a number that cannot be read say what to do next
 - After `Delete all`, a video playing in a tab is recorded again at its next save. A tab left paused records nothing until it is moved
 - The strings are in English and Japanese (`_locales`), with `en` as `default_locale`
 - What can be pressed is at least 36×36 px and can be used with the keyboard alone

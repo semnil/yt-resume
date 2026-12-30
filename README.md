@@ -100,6 +100,8 @@ yt-resume/
 - **Another computer**: Saved positions are not shared with another computer or another Chrome profile
 - **Shorts and embedded players**: Shorts, previews in a list, YouTube Music and players embedded in other sites are not handled
 - **A tab opened during a broadcast**: After the live stream or the premiere ends, the position of its archive is not saved in that tab until the page is reloaded or opened again
+- **`&t=0s` and `&t=1s`**: A URL with one of these plays from the saved position, as one without a start does
+- **The number of videos**: There is no limit of its own, and nothing to set. About 190,000 positions fit in the 10 MB Chrome gives an extension. Once that is full, new positions cannot be saved until some are deleted or expire. The positions already saved stay
 - **After an update of the extension**: It does nothing in the tabs already open until each page is reloaded
 
 The full list is in [docs/design.md](docs/design.md), "Limitations".

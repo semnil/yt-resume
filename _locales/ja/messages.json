@@ -34,5 +34,14 @@
   },
   "deleteFailed": {
     "message": "保存した位置を消せませんでした。もう一度お試しください。"
+  },
+  "expiry": {
+    "message": "期限: 最後に保存してから $DAYS$ 日",
+    "placeholders": {
+      "days": {
+        "content": "$1",
+        "example": "180"
+      }
+    }
   }
 }

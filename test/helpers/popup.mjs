@@ -100,6 +100,7 @@ export async function openPopup(world, locale = 'en') {
     confirm: byId('confirm'),
     confirmDelete: byId('confirmDelete'),
     cancelDelete: byId('cancelDelete'),
-    error: byId('error')
+    error: byId('error'),
+    expiry: byId('expiry')
   };
 }

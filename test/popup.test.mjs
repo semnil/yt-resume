@@ -147,6 +147,7 @@ for (const locale of ['en', 'ja']) {
     const message = messagesOf(locale);
     assert.equal(popup.document.documentElement.lang, locale);
     assert.equal(popup.document.getElementById(popup.confirm.attributes['aria-labelledby']).textContent, message('deleteAllQuestion'));
+    assert.equal(popup.expiry.textContent, message('expiry', ['180']));
     assert.equal(popup.count.textContent, message('savedCount', ['2']));
     for (const element of popup.document.querySelectorAll('[data-i18n]')) {
       assert.notEqual(element.textContent, '', element.dataset.i18n);

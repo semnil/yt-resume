@@ -8,6 +8,7 @@ const confirmGroup = document.getElementById('confirm');
 const confirmDeleteButton = document.getElementById('confirmDelete');
 const cancelDeleteButton = document.getElementById('cancelDelete');
 const errorText = document.getElementById('error');
+const expiryText = document.getElementById('expiry');
 
 let latestRead = 0;
 
@@ -16,6 +17,7 @@ function translate() {
   for (const element of document.querySelectorAll('[data-i18n]')) {
     element.textContent = chrome.i18n.getMessage(element.dataset.i18n);
   }
+  expiryText.textContent = chrome.i18n.getMessage('expiry', [String(RECORD_LIFETIME_MS / DAY_MS)]);
 }
 
 /** Reads the number again. A read that ends after a later one began is dropped. */
