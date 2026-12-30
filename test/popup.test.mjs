@@ -139,10 +139,161 @@ test('a change in another storage area is not read', async () => {
   assert.equal(world.operations.length, before);
 });
 
+/** The popup over a tab that plays a video with a record. */
+async function overTab(position = 300, data = {}) {
+  const world = new World({ [keyOf(VIDEO_A)]: record(position), [keyOf(VIDEO_B)]: record(50), prunedAt: NOW, ...data });
+  const front = { tab: world.tab() };
+  front.tab.open(VIDEO_A, 'P1', 90_000);
+  await world.flush();
+  const popup = await openPopup(world, { front });
+  await world.flush();
+  return { world, front, tab: front.tab, popup };
+}
+
+for (const [position, text] of [[10, '0:10'], [75.9, '1:15'], [3053, '50:53'], [3599.99, '59:59'], [3600, '1:00:00'], [3725, '1:02:05'], [36_610, '10:10:10']]) {
+  test(`the video of the tab in front, at ${position}`, async () => {
+    const { popup } = await overTab(position);
+    assert.equal(popup.tabVideo.visible, true);
+    assert.equal(popup.tabVideoPosition.textContent, `The video in this tab: ${text}`);
+    assert.deepEqual(popup.errors, []);
+  });
+}
+
+test('the position of the tab in front follows the storage, and goes away with the record', async () => {
+  const { world, tab, popup } = await overTab();
+  tab.seek(400);
+  await world.flush();
+  assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 6:40');
+  popup.forget.focus();
+  tab.seek(5);
+  await world.flush();
+  assert.equal(popup.tabVideo.visible, false);
+  assert.equal(popup.document.activeElement, popup.count);
+  tab.seek(500);
+  await world.flush();
+  assert.equal(popup.tabVideo.visible, true);
+  assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 8:20');
+});
+
+for (const [name, prepare] of [
+  ['without content.js', ({ front }) => { front.tab = null; }],
+  ['with a live stream', ({ tab }) => { tab.empty(VIDEO_A, 'P2', { live: true }); tab.loaded(); }],
+  ['with a video that has no record', ({ tab }) => tab.open(VIDEO_C, 'P2')],
+  ['with a record of another form', ({ world }) => { world.data[keyOf(VIDEO_A)] = { t: 'x' }; }]
+]) {
+  test(`a tab ${name} shows no video`, async () => {
+    const at = await overTab();
+    prepare(at);
+    const popup = await openPopup(at.world, { front: at.front });
+    await at.world.flush();
+    assert.equal(popup.tabVideo.visible, false);
+    assert.equal(popup.forget.press(), false);
+    assert.equal(popup.count.textContent, 'Videos with a saved position: 2');
+    assert.deepEqual(popup.errors, []);
+  });
+}
+
+test('a record of the tab in front that cannot be read is reported, and not shown', async () => {
+  const at = await overTab();
+  at.world.failNext('get', (argument) => argument === keyOf(VIDEO_A));
+  const popup = await openPopup(at.world, { front: at.front });
+  await at.world.flush();
+  assert.equal(popup.tabVideo.visible, false);
+  assert.equal(popup.errors.length, 1);
+});
+
+test('deleting the position of this video deletes that one alone, for the rest of the playback', async () => {
+  const { world, tab, popup } = await overTab();
+  assert.equal(popup.forget.press(), true);
+  await world.flush();
+  assert.deepEqual(world.data, { [keyOf(VIDEO_B)]: record(50), prunedAt: NOW });
+  assert.equal(popup.tabVideo.visible, false);
+  assert.equal(popup.count.textContent, 'Videos with a saved position: 1');
+  assert.equal(popup.document.activeElement, popup.count);
+  assert.equal(popup.error.textContent, '');
+  tab.play(20);
+  tab.close();
+  await world.flush();
+  assert.equal(keyOf(VIDEO_A) in world.data, false);
+  assert.equal(popup.tabVideo.visible, false);
+});
+
+test('the video shown is the one deleted, also where the tab has gone on to another', async () => {
+  const { world, tab, popup } = await overTab();
+  tab.open(VIDEO_B, 'P2');
+  popup.forget.press();
+  await world.flush();
+  assert.deepEqual(world.data, { [keyOf(VIDEO_B)]: record(50), prunedAt: NOW });
+  assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 0:50');
+});
+
+for (const [name, fail] of [
+  ['a failed deletion', ({ world }) => world.failNext('remove')],
+  ['a tab that is gone', ({ front }) => { front.tab = null; }]
+]) {
+  test(`${name} is said, and the next try deletes`, async () => {
+    const at = await overTab();
+    fail(at);
+    at.popup.forget.press();
+    await at.world.flush();
+    assert.equal(at.popup.error.textContent, 'Could not delete the saved positions. Try again.');
+    assert.equal(at.world.data[keyOf(VIDEO_A)].t, 300);
+    assert.equal(at.popup.errors.length + at.tab.errors.length, 1);
+    if (!at.front.tab) return;
+    assert.equal(at.popup.document.activeElement, at.popup.forget);
+    at.popup.forget.press();
+    assert.equal(at.popup.error.textContent, '');
+    await at.world.flush();
+    assert.equal(keyOf(VIDEO_A) in at.world.data, false);
+  });
+}
+
+test('while Delete all is asking, the video of the tab neither goes away nor comes', async () => {
+  const { world, tab, popup } = await overTab();
+  popup.deleteAll.press();
+  tab.seek(5);
+  await world.flush();
+  assert.equal(popup.tabVideo.visible, true);
+  popup.cancelDelete.press();
+  await world.flush();
+  assert.equal(popup.tabVideo.visible, false);
+  popup.deleteAll.press();
+  tab.seek(400);
+  await world.flush();
+  assert.equal(popup.tabVideo.visible, false);
+  popup.cancelDelete.press();
+  await world.flush();
+  assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 6:40');
+});
+
+test('deleting the position of this video takes the question of Delete all back', async () => {
+  const { world, popup } = await overTab();
+  popup.deleteAll.press();
+  popup.forget.press();
+  assert.equal(popup.confirm.visible, false);
+  await world.flush();
+  assert.deepEqual(world.data, { [keyOf(VIDEO_B)]: record(50), prunedAt: NOW });
+  assert.equal(popup.tabVideo.visible, false);
+});
+
+test('an answer of the tab to an earlier question does not replace a later one', async () => {
+  const { world, front, tab, popup } = await overTab();
+  let answerLate;
+  front.tab = { ask: () => new Promise((resolve) => { answerLate = resolve; }) };
+  for (const listener of world.changeListeners) listener({}, 'local');
+  await world.flush();
+  front.tab = tab;
+  for (const listener of world.changeListeners) listener({}, 'local');
+  await world.flush();
+  answerLate(null);
+  await world.flush();
+  assert.equal(popup.tabVideo.visible, true);
+});
+
 for (const locale of ['en', 'ja']) {
   test(`every string of the popup is in the ${locale} catalog`, async () => {
     const world = two();
-    const popup = await openPopup(world, locale);
+    const popup = await openPopup(world, { locale });
     await world.flush();
     const message = messagesOf(locale);
     assert.equal(popup.document.documentElement.lang, locale);
@@ -153,6 +304,6 @@ for (const locale of ['en', 'ja']) {
       assert.notEqual(element.textContent, '', element.dataset.i18n);
       assert.equal(element.textContent, message(element.dataset.i18n));
     }
-    for (const name of ['countUnreadable', 'deleteFailed']) assert.notEqual(message(name), '');
+    for (const name of ['countUnreadable', 'deleteFailed', 'tabVideoPosition']) assert.notEqual(message(name), '');
   });
 }

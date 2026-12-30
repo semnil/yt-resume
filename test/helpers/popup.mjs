@@ -1,5 +1,6 @@
 // A stand-in for the popup's document, built from the tags of popup.html, with
 // what popup.js uses of the DOM: text, attributes, hidden, disabled, focus, click.
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { runFile, tick } from './world.mjs';
@@ -81,12 +82,27 @@ export function messagesOf(locale) {
     .replace(/\$(\d)/g, (_, index) => substitutions[index - 1] ?? '');
 }
 
-export async function openPopup(world, locale = 'en') {
+/**
+ * The popup over the tab `front.tab`, or over a tab without content.js where it is
+ * null. A test can put another one there while the popup is open.
+ */
+export async function openPopup(world, { locale = 'en', front = { tab: null } } = {}) {
   const document = buildDocument();
   const errors = [];
+  const tabs = {
+    async query(options) {
+      assert.deepEqual({ ...options }, { active: true, currentWindow: true });
+      return [{ id: 7 }];
+    },
+    async sendMessage(id, message) {
+      assert.equal(id, 7);
+      if (!front.tab) throw new Error('Could not establish connection. Receiving end does not exist.');
+      return front.tab.ask(message);
+    }
+  };
   const context = vm.createContext({
     document,
-    chrome: { i18n: { getMessage: messagesOf(locale) }, storage: world.storage('popup') },
+    chrome: { i18n: { getMessage: messagesOf(locale) }, storage: world.storage('popup'), tabs },
     console: { error: (...args) => errors.push(args.map(String).join(' ')) }
   });
   for (const [, name] of read('popup.html').matchAll(/<script src="([^"]+)"/g)) runFile(context, name);
@@ -96,6 +112,9 @@ export async function openPopup(world, locale = 'en') {
     document,
     errors,
     count: byId('count'),
+    tabVideo: byId('tabVideo'),
+    tabVideoPosition: byId('tabVideoPosition'),
+    forget: byId('forget'),
     deleteAll: byId('deleteAll'),
     confirm: byId('confirm'),
     confirmDelete: byId('confirmDelete'),

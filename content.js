@@ -1,5 +1,5 @@
 // content.js — Runs in the extension's world, after resume.js. Holds the state
-// of the tab, and saves, restores and deletes old records.
+// of the tab, saves, restores and deletes old records, and answers the popup.
 'use strict';
 
 // One of (section 4):
@@ -154,5 +154,30 @@ function onPageHide() {
   if (state.name === 'tracking') save(state);
 }
 
+/** Section 7.1. Returns whether the answer comes later. */
+function onPopupMessage(message, sender, answer) {
+  if (message.type === 'current') answer(state.videoId ?? null);
+  if (message.type !== 'forget') return false;
+  forget(message.videoId).then(answer);
+  return true;
+}
+
+/** Deletes the record of a video, and stops following it where it is the one of this tab. */
+async function forget(videoId) {
+  const before = state;
+  const stopped = idle(before.playbackId);
+  if (before.videoId === videoId) state = stopped;
+  try {
+    await chrome.storage.local.remove(recordKey(videoId));
+    return true;
+  } catch (error) {
+    if (stopIfDisconnected()) return false;
+    if (state === stopped && before.name !== 'restoring') state = before;
+    console.error('[yt-resume] Could not delete the position', error);
+    return false;
+  }
+}
+
 document.addEventListener(PLAYER_EVENT, onPlayerEvent);
+chrome.runtime.onMessage.addListener(onPopupMessage);
 window.addEventListener('pagehide', onPageHide);

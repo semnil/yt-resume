@@ -296,8 +296,8 @@ for (const failed of [false, true]) {
 
 // Random walks through the same kinds of steps, against what section 1 promises:
 // a video opened again starts where it was left, and the record of a video holds
-// its own last position, but not within 10 seconds of a start somewhere else. The
-// seeds are fixed.
+// its own last position, but not within 10 seconds of a start somewhere else nor
+// after the popup had it deleted. The seeds are fixed.
 describe('random walks', () => {
   const LENGTHS = { [VIDEO_A]: 1000, [VIDEO_B]: 600, [VIDEO_C]: 25 };
   const isSaved = (position, duration) => position >= 10 && duration - position > 20;
@@ -322,19 +322,19 @@ describe('random walks', () => {
     let playbacks = 0;
     const newPlayback = () => `P${++playbacks}`;
     const tabs = Array.from({ length: tabCount }, (_, i) => ({
-      owner: `tab${i}`, tab: world.tab(`tab${i}`), videoId: null, moved: false, heldFrom: null
+      owner: `tab${i}`, tab: world.tab(`tab${i}`), videoId: null, moved: false, heldFrom: null, forgotten: false
     }));
     const context = (what) => `seed ${seed}, ${what}\n${trace.join('\n')}`;
 
     /** A new playback, started by YouTube or the URL where `heldFrom` is a number. */
-    const begin = (entry, heldFrom) => Object.assign(entry, { moved: false, heldFrom });
+    const begin = (entry, heldFrom) => Object.assign(entry, { moved: false, heldFrom, forgotten: false });
     const moveTo = (entry, position) => {
       entry.moved = true;
       if (Math.abs(position - entry.heldFrom) >= 10) entry.heldFrom = null;
     };
     /** The place this tab is at becomes the record, where the tab has moved. */
     const settle = (entry) => {
-      if (!entry.moved || entry.heldFrom !== null) return;
+      if (!entry.moved || entry.heldFrom !== null || entry.forgotten) return;
       const position = entry.tab.video.currentTime;
       expected[entry.videoId] = isSaved(position, LENGTHS[entry.videoId]) ? position : undefined;
       entry.moved = false;
@@ -348,7 +348,7 @@ describe('random walks', () => {
       const { tab } = entry;
       const length = LENGTHS[entry.videoId];
       const action = entry.videoId
-        ? pick(['open', 'open', 'play', 'play', 'seek', 'back', 'ad', 'reload', 'close', 'end'])
+        ? pick(['open', 'open', 'play', 'play', 'seek', 'back', 'ad', 'reload', 'close', 'end', 'forget'])
         : 'open';
       trace.push(`${entry.owner} ${action} ${entry.videoId} ${tab.video.currentTime}`);
       if (action === 'open') {
@@ -409,6 +409,12 @@ describe('random walks', () => {
         check(entry.videoId, 'closed');
         Object.assign(entry, { tab: world.tab(entry.owner), videoId: null });
         begin(entry, null);
+      } else if (action === 'forget') {
+        tab.ask({ type: 'forget', videoId: entry.videoId });
+        await world.flush();
+        expected[entry.videoId] = undefined;
+        entry.forgotten = true;
+        check(entry.videoId, 'forgotten');
       } else {
         const position = tab.video.currentTime;
         if (position <= 1) continue;

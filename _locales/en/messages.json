@@ -25,6 +25,20 @@
     "message": "Could not read the saved positions. Open this popup again.",
     "description": "Shown in place of the number"
   },
+  "tabVideoPosition": {
+    "message": "The video in this tab: $POSITION$",
+    "description": "The saved position of the video in the tab in front",
+    "placeholders": {
+      "position": {
+        "content": "$1",
+        "example": "50:53"
+      }
+    }
+  },
+  "forget": {
+    "message": "Delete the position of this video",
+    "description": "Button that deletes the record of the video in the tab in front"
+  },
   "deleteAll": {
     "message": "Delete all",
     "description": "Button that asks for a confirmation"

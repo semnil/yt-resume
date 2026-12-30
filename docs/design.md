@@ -10,7 +10,7 @@ A Chrome extension (Manifest V3) that remembers where you stopped watching a You
 
 - While a video plays, its position is saved in this Chrome
 - When the same video is opened again, playback moves to the saved position by itself and goes on from there
-- The popup shows how many videos have a saved position and how long a position is kept, and deletes all of them
+- The popup shows how many videos have a saved position and how long a position is kept. It deletes the position of the video in the tab in front, or all of them
 
 ### 1.2 What it covers
 
@@ -48,8 +48,8 @@ A Chrome extension (Manifest V3) that remembers where you stopped watching a You
 | `manifest.json` | – | The only permission is `storage`. The content scripts match `https://www.youtube.com/*`. `incognito` is `not_allowed`. `minimum_chrome_version` is 111, the first version that takes `"world": "MAIN"` |
 | `page-bridge.js` | The page's own world (`"world": "MAIN"`), `document_start` | Reads the state of the player and sends it to `content.js`. Decides nothing and saves nothing |
 | `resume.js` | The extension's world, `document_start` | The constants, and the functions whose answer depends on their arguments alone (whether to save, whether to restore, whether a record is too old). Touches neither Chrome's APIs nor the DOM |
-| `content.js` | The extension's world, after `resume.js` | Holds the state; saves, restores and deletes old records |
-| `popup.html`, `popup.css`, `popup.js` | The popup | The number of videos with a saved position, and deleting all of them. Loads `resume.js` for the form of the keys and the lifetime of the records |
+| `content.js` | The extension's world, after `resume.js` | Holds the state; saves, restores and deletes old records. Answers the popup (section 7.1) |
+| `popup.html`, `popup.css`, `popup.js` | The popup | The number of videos with a saved position, and deleting the one of the video in the tab in front or all of them. Loads `resume.js` for the form of the records and their lifetime |
 
 There is no service worker, no build step and no external library.
 
@@ -73,6 +73,7 @@ flowchart LR
   C <-->|"reads and writes positions"| S
   C -->|"writes currentTime"| V
   U <-->|"counts and deletes"| S
+  U <-->|"asks for the video of the tab,<br>has its record deleted"| C
 ```
 
 ### 2.1 Why there are two worlds
@@ -152,6 +153,7 @@ stateDiagram-v2
 | `pause`, `ended` or `seeked` of the video, same playback | Nothing | Nothing | Update the position and save | Nothing |
 | `timeupdate`, `seeking`, `pause`, `ended` or `seeked` of the video, another playback | Nothing | Nothing | Nothing | Nothing |
 | `pagehide` of `window` | Nothing | Nothing | Save | Nothing |
+| The popup has the record of the `videoId` held deleted (section 7.1) | – | To `idle` (that `playbackId`) | To `idle` (that `playbackId`), without saving | To `idle` (that `playbackId`) |
 
 - A position is saved only for the video ID a `loadedmetadata` tied it to. The URL is not used
 - The save on leaving `tracking` uses the position already held, since the position of the event that arrived belongs to what comes next
@@ -253,28 +255,46 @@ From the top:
 | Element | Behaviour |
 |---|---|
 | The number | The number of keys starting with `v:`, updated on `chrome.storage.onChanged`. Where it cannot be read, the popup says so in its place |
+| The video in this tab | The saved position of the video the tab in front follows (section 7.1), with `Delete the position of this video` below it. Not shown where the tab follows no video or the video has no record. Updated on `chrome.storage.onChanged`, except while `Delete all` is asking |
+| `Delete the position of this video` | Has the tab delete that record (section 7.1). The playback in the tab is not recorded from then on |
 | `Delete all` | Asks in its place whether to delete the position of every video, which cannot be undone, with `Delete` and `Cancel` below the question. `Delete` deletes every key starting with `v:`. `Delete all` is disabled while the number is 0 or has not been read |
 | The expiry | How many days after its last save a position expires |
 
 - The question covers the whole area of `Delete all`, so a second press at the same place presses nothing
+- `Delete the position of this video` takes the question of `Delete all` back
 - Where a deletion fails, the popup says so above the expiry. That text and the one for a number that cannot be read say what to do next
 - After `Delete all`, a video playing in a tab is recorded again at its next save. A tab left paused records nothing until it is moved
 - The strings are in English and Japanese (`_locales`), with `en` as `default_locale`
-- What can be pressed is at least 36×36 px and can be used with the keyboard alone
+- What can be pressed is at least 36×36 px and can be used with the keyboard alone. Where the part that has the focus goes away, the focus moves to the number or to `Delete all`
+
+### 7.1 What the popup asks of the tab
+
+The popup finds the tab in front with `chrome.tabs.query` and asks its `content.js` with `chrome.tabs.sendMessage`. Neither needs a permission, and the popup is given neither the URL nor the title of the tab.
+
+| Message | What `content.js` does |
+|---|---|
+| `{ "type": "current" }` | Answers the `videoId` of its state, or `null` in `idle` |
+| `{ "type": "forget", "videoId": … }` | Where its state holds that `videoId`, goes to `idle` (that `playbackId`) without saving. Then deletes the record of that `videoId`, and answers whether it succeeded |
+
+- A tab without `content.js` gives no answer, and the popup shows no video for it
+- `forget` names the video the popup shows. Where the tab has gone on to another video, the record of the one shown is deleted and the state stays as it is
+- After `forget`, events of the same playback do nothing (the column `idle` of 4.1). The video is recorded again when it is loaded as a new playback, by reloading the page for example, or when another tab plays it
+- Where the deletion fails, that is reported with `console.error`, and `tracking` or `suspended` is taken up again, unless the state has changed meanwhile
 
 ## 8. Tests
 
 | Level | Tool | What is checked |
 |---|---|---|
 | T1 | `node:test` | The functions of `resume.js`: the edges of the range (9.9 and 10 seconds, 20 and 20.1 seconds left), the edges of the expiry, records and messages of another form |
-| T2 | `node:test` with a stand-in `video`, `document` and `chrome.storage` | Every cell of the table of 4.1, every row of the table of 5, the steps of 6 and 6.2 (the edge of 10 seconds from a start in the URL and the 24-hour edge included), and the popup. Slow and failed reads, failed `set` and `remove`. That of two tabs on one video the one that moved last keeps its position and a still tab writes nothing, and that closing a still tab after `Delete all` brings no record back, also where an earlier write had failed. A second `emptied` and `loadedmetadata` without an ad, and an ad in the middle that changes `playbackId` or does not |
-| T3 | A real Chrome with a private profile, and a local page that stands in for YouTube | The hand-over between the two worlds, the save of a seek made while paused, the save on closing the page, the restore on opening it again, the popup, that a second press on `Delete all` deletes nothing, and that nothing runs in an incognito window |
+| T2 | `node:test` with a stand-in `video`, `document` and `chrome.storage` | Every cell of the table of 4.1, every row of the table of 5, the steps of 6 and 6.2 (the edge of 10 seconds from a start in the URL and the 24-hour edge included), and the popup with both messages of 7.1. Slow and failed reads, failed `set` and `remove`. That of two tabs on one video the one that moved last keeps its position and a still tab writes nothing, and that closing a still tab after `Delete all` brings no record back, also where an earlier write had failed. A second `emptied` and `loadedmetadata` without an ad, and an ad in the middle that changes `playbackId` or does not |
+| T3 | A real Chrome with a private profile, and a local page that stands in for YouTube | The hand-over between the two worlds, the save of a seek made while paused, the save on closing the page, the restore on opening it again, the popup with its question to the tab, that a second press on `Delete all` deletes nothing, and that nothing runs in an incognito window |
 | T4 | A real Chrome and YouTube, by hand | The table below |
 
 | T4 item | Expected |
 |---|---|
 | Open a video that has a record at 300 seconds, in a new page and by moving within the page | It plays from 300 seconds both times |
 | Open it with `&t=60s`, close it within 10 seconds, and open it without `&t` | It plays from 60 seconds, and then from 300 seconds |
+| Press `Delete the position of this video` in the popup while it plays, let it play on, and open it again | It plays from the start |
 | A video with an ad in the middle | After the ad it goes on from where it was, the saves go on, and the record does not disappear on the way |
 | The archive of a stream that ended a few minutes ago, with a record past 60 seconds | It plays from the recorded position and stays there when the player loads the video again |
 | A premiere that was over at least a day ago | Its position is saved and restored |

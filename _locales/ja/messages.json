@@ -20,6 +20,18 @@
   "countUnreadable": {
     "message": "保存した位置を読めませんでした。ポップアップを開き直してください。"
   },
+  "tabVideoPosition": {
+    "message": "このタブの動画: $POSITION$",
+    "placeholders": {
+      "position": {
+        "content": "$1",
+        "example": "50:53"
+      }
+    }
+  },
+  "forget": {
+    "message": "この動画の位置を消す"
+  },
   "deleteAll": {
     "message": "すべて消す"
   },
