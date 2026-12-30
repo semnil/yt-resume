@@ -31,10 +31,10 @@ Watch videos as usual. There is nothing to set.
 
 The popup shows how many videos have a saved position, and deletes them:
 
-- **Delete the position of this video** is there when the video in the tab in front has a saved position. The video is not recorded again while it goes on playing. Reload the page to have it recorded again
+- **Delete the position of this video** is there when the video in the tab in front has a saved position. The video is not recorded again in that tab while it goes on playing. Reload the page to have it recorded again
 - **Delete all** deletes every position after you confirm. A video that is playing in a tab is recorded again as it goes on
 
-To watch a video from the start, press `0` on the YouTube player.
+To watch a video from the start, press `0` on the YouTube player. Going back to the first 10 seconds deletes the saved position of the video, and it is saved again once you watch past them. Where a URL or YouTube started the video somewhere other than the beginning, the saved position stays until you have moved 10 seconds from there.
 
 ## How it works
 

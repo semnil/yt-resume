@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { messagesOf, openPopup } from './helpers/popup.mjs';
 import { NOW, VIDEO_A, VIDEO_B, VIDEO_C, World, keyOf, record } from './helpers/world.mjs';
 
+const NOT_RECORDED = 'This video is not recorded in this tab until you reload the page.';
+
 const two = () => new World({ [keyOf(VIDEO_A)]: record(300), [keyOf(VIDEO_B)]: { t: 'x' }, prunedAt: NOW });
 
 test('shows the number, and follows the storage', async () => {
@@ -155,6 +157,7 @@ for (const [position, text] of [[10, '0:10'], [75.9, '1:15'], [3053, '50:53'], [
     const { popup } = await overTab(position);
     assert.equal(popup.tabVideo.visible, true);
     assert.equal(popup.tabVideoPosition.textContent, `The video in this tab: ${text}`);
+    assert.equal(popup.notRecorded.textContent, '');
     assert.deepEqual(popup.errors, []);
   });
 }
@@ -188,6 +191,7 @@ for (const [name, prepare] of [
     await at.world.flush();
     assert.equal(popup.tabVideo.visible, false);
     assert.equal(popup.forget.press(), false);
+    assert.equal(popup.notRecorded.textContent, '');
     assert.equal(popup.count.textContent, 'Videos with a saved position: 2');
     assert.deepEqual(popup.errors, []);
   });
@@ -203,7 +207,7 @@ test('a record of the tab in front that cannot be read is reported, and not show
 });
 
 test('deleting the position of this video deletes that one alone, for the rest of the playback', async () => {
-  const { world, tab, popup } = await overTab();
+  const { world, front, tab, popup } = await overTab();
   assert.equal(popup.forget.press(), true);
   await world.flush();
   assert.deepEqual(world.data, { [keyOf(VIDEO_B)]: record(50), prunedAt: NOW });
@@ -211,10 +215,104 @@ test('deleting the position of this video deletes that one alone, for the rest o
   assert.equal(popup.count.textContent, 'Videos with a saved position: 1');
   assert.equal(popup.document.activeElement, popup.count);
   assert.equal(popup.error.textContent, '');
+  assert.equal(popup.notRecorded.textContent, NOT_RECORDED);
   tab.play(20);
+  await world.flush();
+  const again = await openPopup(world, { front });
+  await world.flush();
+  assert.equal(again.tabVideo.visible, false);
+  assert.equal(again.notRecorded.textContent, NOT_RECORDED);
   tab.close();
   await world.flush();
   assert.equal(keyOf(VIDEO_A) in world.data, false);
+  assert.equal(popup.tabVideo.visible, false);
+});
+
+test('a new viewing of the video whose position was deleted takes the text back', async () => {
+  const { world, tab, popup } = await overTab();
+  popup.forget.press();
+  await world.flush();
+  assert.equal(popup.notRecorded.textContent, NOT_RECORDED);
+  tab.open(VIDEO_A, 'P2');
+  await world.flush();
+  tab.seek(100);
+  await world.flush();
+  assert.equal(popup.notRecorded.textContent, '');
+  assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 1:40');
+  assert.equal(popup.tabVideo.visible, true);
+});
+
+for (const [name, videoId, options] of [
+  ['a live stream', VIDEO_B, { live: true }],
+  ['a video that cannot be read', null, {}],
+  ['a video without a record', VIDEO_C, {}]
+]) {
+  test(`${name} after a video whose position was deleted is not said to be not recorded`, async () => {
+    const { world, front, tab, popup } = await overTab();
+    popup.forget.press();
+    await world.flush();
+    tab.empty(videoId, 'P2', options);
+    tab.loaded();
+    await world.flush();
+    const next = await openPopup(world, { front });
+    await world.flush();
+    assert.equal(next.notRecorded.textContent, '');
+    assert.equal(next.tabVideo.visible, false);
+  });
+}
+
+for (const deleted of [true, false]) {
+  for (const [name, move, row] of [
+    ['a video without a record', (tab) => tab.open(VIDEO_C, 'P2'), null],
+    ['a video with a record', (tab) => tab.open(VIDEO_B, 'P2'), '0:50'],
+    ['a live stream', (tab) => { tab.empty(VIDEO_C, 'P2', { live: true }); tab.loaded(); }, null],
+    ['a page without content.js', (tab, front) => { front.tab = null; }, null]
+  ]) {
+    test(`the open popup follows the tab to ${name}, ${deleted ? 'after its position was deleted' : 'with its position kept'}`, async () => {
+      const { world, front, tab, popup } = await overTab();
+      if (deleted) {
+        popup.forget.press();
+        await world.flush();
+      }
+      assert.equal(popup.notRecorded.textContent, deleted ? NOT_RECORDED : '');
+      const writes = world.writes().length;
+      move(tab, front);
+      await world.flush();
+      assert.equal(world.writes().length, writes);
+      await popup.second();
+      assert.equal(popup.notRecorded.textContent, '');
+      assert.equal(popup.tabVideo.visible, row !== null);
+      if (row) assert.equal(popup.tabVideoPosition.textContent, `The video in this tab: ${row}`);
+      assert.deepEqual(popup.errors, []);
+      await popup.second();
+      assert.equal(popup.timers.length, 1);
+    });
+  }
+}
+
+test('the next question to the tab waits for the answer to the last', async () => {
+  const { world, front, popup } = await overTab();
+  let answerLate;
+  front.tab = { ask: () => new Promise((resolve) => { answerLate = resolve; }) };
+  await popup.second();
+  assert.equal(popup.timers.length, 0);
+  answerLate({ videoId: VIDEO_B, forgotten: false });
+  await world.flush();
+  assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 0:50');
+  assert.equal(popup.timers.length, 1);
+});
+
+test('another tab recording the video whose position was deleted leaves the text of this one', async () => {
+  const { world, popup } = await overTab();
+  popup.forget.press();
+  await world.flush();
+  const other = world.tab('other');
+  other.open(VIDEO_A, 'Q1');
+  await world.flush();
+  other.seek(200);
+  await world.flush();
+  assert.equal(world.data[keyOf(VIDEO_A)].t, 200);
+  assert.equal(popup.notRecorded.textContent, NOT_RECORDED);
   assert.equal(popup.tabVideo.visible, false);
 });
 
@@ -225,6 +323,7 @@ test('the video shown is the one deleted, also where the tab has gone on to anot
   await world.flush();
   assert.deepEqual(world.data, { [keyOf(VIDEO_B)]: record(50), prunedAt: NOW });
   assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 0:50');
+  assert.equal(popup.notRecorded.textContent, '');
 });
 
 for (const [name, fail] of [
@@ -238,6 +337,7 @@ for (const [name, fail] of [
     await at.world.flush();
     assert.equal(at.popup.error.textContent, 'Could not delete the saved positions. Try again.');
     assert.equal(at.world.data[keyOf(VIDEO_A)].t, 300);
+    assert.equal(at.popup.notRecorded.textContent, '');
     assert.equal(at.popup.errors.length + at.tab.errors.length, 1);
     if (!at.front.tab) return;
     assert.equal(at.popup.document.activeElement, at.popup.forget);
@@ -266,6 +366,23 @@ test('while Delete all is asking, the video of the tab neither goes away nor com
   assert.equal(popup.tabVideoPosition.textContent, 'The video in this tab: 6:40');
 });
 
+test('while Delete all is asking, the text that the video is not recorded stays', async () => {
+  const { world, tab, popup } = await overTab();
+  popup.forget.press();
+  await world.flush();
+  popup.deleteAll.press();
+  tab.open(VIDEO_A, 'P2');
+  await world.flush();
+  tab.seek(100);
+  await world.flush();
+  await popup.second();
+  assert.equal(popup.notRecorded.textContent, NOT_RECORDED);
+  popup.cancelDelete.press();
+  await world.flush();
+  assert.equal(popup.notRecorded.textContent, '');
+  assert.equal(popup.tabVideo.visible, true);
+});
+
 test('deleting the position of this video takes the question of Delete all back', async () => {
   const { world, popup } = await overTab();
   popup.deleteAll.press();
@@ -285,9 +402,10 @@ test('an answer of the tab to an earlier question does not replace a later one',
   front.tab = tab;
   for (const listener of world.changeListeners) listener({}, 'local');
   await world.flush();
-  answerLate(null);
+  answerLate({ videoId: null, forgotten: true });
   await world.flush();
   assert.equal(popup.tabVideo.visible, true);
+  assert.equal(popup.notRecorded.textContent, '');
 });
 
 for (const locale of ['en', 'ja']) {
@@ -304,6 +422,6 @@ for (const locale of ['en', 'ja']) {
       assert.notEqual(element.textContent, '', element.dataset.i18n);
       assert.equal(element.textContent, message(element.dataset.i18n));
     }
-    for (const name of ['countUnreadable', 'deleteFailed', 'tabVideoPosition']) assert.notEqual(message(name), '');
+    for (const name of ['countUnreadable', 'deleteFailed', 'tabVideoPosition', 'notRecorded']) assert.notEqual(message(name), '');
   });
 }

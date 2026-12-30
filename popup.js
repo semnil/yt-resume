@@ -2,10 +2,13 @@
 // the video in the tab in front or all of them (section 7). Loaded after resume.js.
 'use strict';
 
+const TAB_INTERVAL_MS = 1000;
+
 const countText = document.getElementById('count');
 const tabVideoGroup = document.getElementById('tabVideo');
 const tabVideoPosition = document.getElementById('tabVideoPosition');
 const forgetButton = document.getElementById('forget');
+const notRecordedText = document.getElementById('notRecorded');
 const deleteAllButton = document.getElementById('deleteAll');
 const confirmGroup = document.getElementById('confirm');
 const confirmDeleteButton = document.getElementById('confirmDelete');
@@ -26,6 +29,11 @@ function translate() {
   expiryText.textContent = chrome.i18n.getMessage('expiry', [String(RECORD_LIFETIME_MS / DAY_MS)]);
 }
 
+/** Leaves the element alone where the text is the same, so that nothing reads it out again. */
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 /** Reads the number again. A read that ends after a later one began is dropped. */
 async function refresh() {
   const read = ++latestRead;
@@ -43,7 +51,7 @@ function show(count) {
   const message = count === null
     ? chrome.i18n.getMessage('countUnreadable')
     : chrome.i18n.getMessage('savedCount', [String(count)]);
-  if (countText.textContent !== message) countText.textContent = message;
+  setText(countText, message);
   deleteAllButton.disabled = !count;
   if (!count) closeConfirm();
 }
@@ -55,16 +63,27 @@ async function refreshTabVideo() {
   if (read === latestTabRead && confirmGroup.hidden) showTabVideo(found);
 }
 
-/** Null where the tab follows no video, or the video has no record. */
+/** The tab can go on to another video without a change in the storage. */
+async function followTab() {
+  await refreshTabVideo();
+  setTimeout(followTab, TAB_INTERVAL_MS);
+}
+
+/**
+ * Null where the tab follows no video, or the video has no record. `{ forgotten: true }`
+ * where the popup had the record deleted, and the tab saves none for the viewing.
+ */
 async function findTabVideo() {
   let tab;
   let videoId;
+  let forgotten;
   try {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    videoId = await chrome.tabs.sendMessage(tab.id, { type: 'current' });
+    ({ videoId, forgotten } = await chrome.tabs.sendMessage(tab.id, { type: 'current' }));
   } catch {
     return null; // There is no content.js in the tab.
   }
+  if (forgotten) return { forgotten };
   if (!videoId) return null;
   try {
     const key = recordKey(videoId);
@@ -77,13 +96,14 @@ async function findTabVideo() {
 }
 
 function showTabVideo(found) {
-  tabVideo = found;
-  if (found) {
-    tabVideoPosition.textContent = chrome.i18n.getMessage('tabVideoPosition', [formatPosition(found.position)]);
+  setText(notRecordedText, found?.forgotten ? chrome.i18n.getMessage('notRecorded') : '');
+  tabVideo = found?.forgotten ? null : found;
+  if (tabVideo) {
+    setText(tabVideoPosition, chrome.i18n.getMessage('tabVideoPosition', [formatPosition(tabVideo.position)]));
   } else if (tabVideoGroup.contains(document.activeElement)) {
     countText.focus();
   }
-  tabVideoGroup.hidden = !found;
+  tabVideoGroup.hidden = !tabVideo;
 }
 
 /** 75 as 1:15, and 3725 as 1:02:05. */
@@ -150,4 +170,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
   refreshTabVideo();
 });
 refresh();
-refreshTabVideo();
+followTab();

@@ -32,6 +32,9 @@
   "forget": {
     "message": "この動画の位置を消す"
   },
+  "notRecorded": {
+    "message": "この動画は、ページを読み込み直すまで、このタブでは記録しません。"
+  },
   "deleteAll": {
     "message": "すべて消す"
   },
