@@ -212,6 +212,51 @@ describe('two tabs on one video', () => {
     });
   }
 
+  test('a still tab writes nothing after the player loads its video again', async () => {
+    const world = worldWith();
+    const [still, moved] = [world.tab('still'), world.tab('moved')];
+    still.open(VIDEO_A, 'P1');
+    moved.open(VIDEO_A, 'P2');
+    await world.flush();
+    still.seek(300);
+    moved.seek(500);
+    still.empty(VIDEO_A, 'P1');
+    still.loaded(1000, 300);
+    still.close();
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 500);
+  });
+
+  for (const [name, leave] of [
+    ['a seek that did not finish', (tab) => tab.startSeek(600)],
+    ['less than 5 seconds of playing', (tab) => tab.play(3)]
+  ]) {
+    for (const finished of [true, false]) {
+      for (const [position, other, expected] of [
+        [300, 'moved', 300], [0, 'moved', undefined], [300, 'deleted', 300]
+      ]) {
+        test(`back at ${position} after ${name}, the other record ${other}, the seek back ${finished ? '' : 'not '}finished`, async () => {
+          const world = worldWith();
+          const [first, second] = [world.tab('first'), world.tab('second')];
+          first.open(VIDEO_A, 'P1');
+          second.open(VIDEO_A, 'P2');
+          await world.flush();
+          if (position > 0) first.seek(position);
+          second.seek(500);
+          await world.flush();
+          if (other === 'deleted') delete world.data[KEY_A];
+          leave(first);
+          if (finished) first.seek(position);
+          else first.startSeek(position);
+          first.close();
+          second.close();
+          await world.flush();
+          assert.equal(world.data[KEY_A]?.t, expected);
+        });
+      }
+    }
+  }
+
   test('the one that moved last keeps its position', async () => {
     const world = worldWith();
     const [first, second] = [world.tab('first'), world.tab('second')];
@@ -296,7 +341,7 @@ describe('random walks', () => {
       const { tab } = entry;
       const length = LENGTHS[entry.videoId];
       const action = entry.videoId
-        ? pick(['open', 'open', 'play', 'play', 'seek', 'ad', 'reload', 'close', 'end'])
+        ? pick(['open', 'open', 'play', 'play', 'seek', 'back', 'ad', 'reload', 'close', 'end'])
         : 'open';
       trace.push(`${entry.owner} ${action} ${entry.videoId} ${tab.video.currentTime}`);
       if (action === 'open') {
@@ -341,6 +386,14 @@ describe('random walks', () => {
         settle(entry);
         await world.flush();
         check(entry.videoId, 'moved');
+      } else if (action === 'back') {
+        const position = tab.video.currentTime;
+        tab.startSeek(position < length / 2 ? length : 0);
+        tab.seek(position);
+        entry.moved = true;
+        settle(entry);
+        await world.flush();
+        check(entry.videoId, 'back');
       } else if (action === 'close') {
         tab.close();
         await world.flush();

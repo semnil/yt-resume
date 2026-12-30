@@ -6,7 +6,7 @@
 //   { name: 'idle', playbackId }
 //   { name: 'restoring', videoId, playbackId, duration }
 //   { name: 'tracking' or 'suspended', videoId, playbackId, duration,
-//     position, handledPosition, savedAt, saveFailed }
+//     position, moved, savedAt, saveFailed }
 let state = idle(null);
 
 function idle(playbackId) {
@@ -29,10 +29,10 @@ function stopIfDisconnected() {
 
 /** Section 6. */
 function save(tracked) {
+  if (!tracked.moved) return;
   const { videoId, duration, position } = tracked;
-  if (position === tracked.handledPosition) return;
   const now = Date.now();
-  tracked.handledPosition = position;
+  tracked.moved = false;
   tracked.savedAt = now;
   const key = recordKey(videoId);
   const write = isSavedRange(position, duration)
@@ -83,7 +83,7 @@ async function restore({ videoId, playbackId, duration }) {
     playbackId,
     duration,
     position,
-    handledPosition: position,
+    moved: false,
     savedAt: now,
     saveFailed: false
   };
@@ -115,6 +115,7 @@ function onPlayerEvent(event) {
     if (samePlayback) onVideoBack();
     else onNewPlayback(message);
   } else if (samePlayback && state.name === 'tracking') {
+    if (message.position !== state.position) state.moved = true;
     state.position = message.position;
     const passing = message.type === 'timeupdate' || message.type === 'seeking';
     if (!passing || Date.now() - state.savedAt >= SAVE_INTERVAL_MS) save(state);

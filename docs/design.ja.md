@@ -113,11 +113,11 @@ flowchart LR
 |---|---|---|
 | `idle` | 追っている動画が無い | 追わないと決めた再生の `playbackId` (無ければ `null`) |
 | `restoring` | 保存した位置を読んでいる。この間は保存しない | `videoId`・`playbackId`・`duration` |
-| `tracking` | 位置を追い、保存している | `videoId`・`playbackId`・`duration`・`position`・`handledPosition`・`savedAt`・`saveFailed` |
+| `tracking` | 位置を追い、保存している | `videoId`・`playbackId`・`duration`・`position`・`moved`・`savedAt`・`saveFailed` |
 | `suspended` | 追っている動画は同じだが、`video` には広告などが入っている | `tracking` と同じ |
 
 - `duration`: `loadedmetadata` のときの長さ。その後は変えない
-- `handledPosition`: 保存の手順 (6 節) を最後に済ませた位置。`position` がこれと同じなら、このタブは、その後に動いていない。書き込みに失敗しても、戻さない
+- `moved`: 保存の手順 (6 節) を最後に済ませた後に、`position` が変わったか。ほかの位置へ動いてから同じ位置に戻った場合も、真のまま。書き込みに失敗しても、戻さない
 - `savedAt`: 保存の手順を最後に済ませた時刻
 - `saveFailed`: 書き込みの失敗を、この再生で出したか
 
@@ -172,7 +172,7 @@ stateDiagram-v2
 | 6 | そのほか | `video.currentTime` に記録の位置を書き、`tracking` へ |
 
 - 5 の範囲は、`restoring` の `duration` で判定する
-- `tracking` に入るときは、`videoId`・`playbackId`・`duration` を `restoring` から引き継ぐ。`position` と `handledPosition` は、どちらも `video.currentTime` (6 で移したときは、移した後に読んだ値)、`savedAt` は今
+- `tracking` に入るときは、`videoId`・`playbackId`・`duration` を `restoring` から引き継ぐ。`position` は `video.currentTime` (6 で移したときは、移した後に読んだ値)、`moved` は偽、`savedAt` は今
 - 3 で `readyState` が 0 なのは、プレーヤーが `video` の中身を差し替え、`emptied` がまだ届いていないとき。このときに位置を書くと、次の動画の開始位置になる
 - 4 の開始位置は、YouTube が `loadedmetadata` の処理の中で書く。読み取りの結果が届くのはその後なので、`video.currentTime` で見分けられる
 - 読み取りに時間がかかり、その間に再生が 1 秒を超えて進むと、4 に当たって復元しない
@@ -202,11 +202,11 @@ sequenceDiagram
 
 保存は、次の順で行う。
 
-1. `position` が `handledPosition` と同じなら、何もしない
-2. `handledPosition` を `position` に、`savedAt` を今にする。`position` が範囲の中なら `chrome.storage.local.set`、外なら `remove` を呼ぶ
+1. `moved` が偽なら、何もしない
+2. `moved` を偽に、`savedAt` を今にする。`position` が範囲の中なら `chrome.storage.local.set`、外なら `remove` を呼ぶ
 3. 失敗したら、`console.error` に、再生 1 回につき 1 回だけ出す。同じ位置では、やり直さない。次に位置が動いたときの保存で、新しい位置を書く
 
-1 は、動いていないタブに何も書かせないための決まり。止まったままのタブが、ほかのタブの新しい位置を上書きすることも、ポップアップで消した記録を作り直すことも無い。動いたタブは、保存領域に何があるかによらず、書くか消すかする。
+1 は、動いていないタブに何も書かせないための決まり。止まったままのタブが、ほかのタブの新しい位置を上書きすることも、ポップアップで消した記録を作り直すことも無い。動いたタブは、保存領域に何があるかによらず、書くか消すかする。最後に保存した位置へ戻っている場合も同じ。
 
 `set` か `remove` に失敗したまま、位置を動かさずに閉じると、このタブの最後の位置は反映されない。前の記録があれば、そのまま残る。`remove` の失敗では、始まりへ戻した動画や見終わった動画が、次に開いたときに、前の位置から再開することがある。
 

@@ -113,11 +113,11 @@ For each event it dispatches a `CustomEvent` named `yt-resume:player` on `docume
 |---|---|---|
 | `idle` | No video is followed | The `playbackId` of the playback it decided not to follow (`null` if there is none) |
 | `restoring` | The saved position is being read. Nothing is saved meanwhile | `videoId`, `playbackId`, `duration` |
-| `tracking` | The position is followed and saved | `videoId`, `playbackId`, `duration`, `position`, `handledPosition`, `savedAt`, `saveFailed` |
+| `tracking` | The position is followed and saved | `videoId`, `playbackId`, `duration`, `position`, `moved`, `savedAt`, `saveFailed` |
 | `suspended` | The video followed is the same, but the `video` element holds something else, such as an ad | The same as `tracking` |
 
 - `duration`: the length at the `loadedmetadata`. It does not change afterwards
-- `handledPosition`: the position the procedure of section 6 last went through. Where `position` equals it, this tab has not moved since. It is not put back when a write fails
+- `moved`: whether `position` has changed since the procedure of section 6 was last gone through. It stays true where the tab went elsewhere and came back to the same position. It is not put back when a write fails
 - `savedAt`: when that procedure was last gone through
 - `saveFailed`: whether a failed write has been reported for this playback
 
@@ -172,7 +172,7 @@ On entering `restoring`, the record of the video and `prunedAt` are read with on
 | 6 | Otherwise | Write the recorded position to `video.currentTime`, then to `tracking` |
 
 - The range in row 5 is worked out with the `duration` of `restoring`
-- `tracking` takes `videoId`, `playbackId` and `duration` over from `restoring`. `position` and `handledPosition` are both `video.currentTime` (read after the move in row 6), and `savedAt` is now
+- `tracking` takes `videoId`, `playbackId` and `duration` over from `restoring`. `position` is `video.currentTime` (read after the move in row 6), `moved` is false, and `savedAt` is now
 - `readyState` is 0 in row 3 where the player has changed the source of the `video` and `emptied` is still to come. A position written then becomes the start of the next video
 - YouTube writes the start position of row 4 while it handles `loadedmetadata`. The answer to the read arrives after that, so `video.currentTime` tells whether there is one
 - Where the read takes so long that playback has gone past 1 second, row 4 matches and nothing is restored
@@ -202,11 +202,11 @@ The range that is saved is `position >= 10` and `duration - position > 20`.
 
 A save goes through these steps.
 
-1. Where `position` equals `handledPosition`, do nothing
-2. Set `handledPosition` to `position` and `savedAt` to now. Call `chrome.storage.local.set` where `position` is inside the range, and `remove` where it is outside
+1. Where `moved` is false, do nothing
+2. Set `moved` to false and `savedAt` to now. Call `chrome.storage.local.set` where `position` is inside the range, and `remove` where it is outside
 3. Where the call fails, say so with `console.error`, once per playback. It is not tried again at the same position. The save after the next move writes the new position
 
-Step 1 keeps a tab that has not moved from writing anything. A tab left still neither overwrites the newer position of another tab nor brings back a record deleted in the popup. A tab that has moved writes or deletes, whatever the storage holds.
+Step 1 keeps a tab that has not moved from writing anything. A tab left still neither overwrites the newer position of another tab nor brings back a record deleted in the popup. A tab that has moved writes or deletes, whatever the storage holds, also where it is back at the position it saved last.
 
 Where a `set` or `remove` failed and the tab is closed without moving again, its last position is lost, and an earlier record stays as it was. After a failed `remove`, a video that was taken back to the start or watched to the end can start from the earlier position the next time it is opened.
 

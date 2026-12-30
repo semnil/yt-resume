@@ -242,7 +242,7 @@ describe('5 restoring', () => {
       assert.equal(tab.video.currentTime, expected);
       assert.deepEqual(plain(tab.state), {
         name: 'tracking', videoId: VIDEO_A, playbackId: 'P1', duration: 1000,
-        position: expected, handledPosition: expected, savedAt: NOW + 700, saveFailed: false
+        position: expected, moved: false, savedAt: NOW + 700, saveFailed: false
       });
       tab.close();
       assert.deepEqual(world.writes(), []);
@@ -291,7 +291,7 @@ describe('6 saving', () => {
     return { world, tab };
   }
 
-  test('sets inside the range, removes outside, and skips a position already handled', async () => {
+  test('sets inside the range, removes outside, and skips where it has not moved since', async () => {
     const { world, tab } = await tracking();
     tab.seek(100);
     await world.flush();
@@ -326,7 +326,7 @@ describe('6 saving', () => {
       tab.seek(position);
       await world.flush();
       assert.equal(tab.errors.length, 1);
-      assert.equal(tab.state.handledPosition, position);
+      assert.equal(tab.state.moved, false);
       tab.pause();
       tab.close();
       assert.equal(world.writes().length, 1);
