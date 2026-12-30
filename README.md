@@ -9,7 +9,7 @@ Chrome extension (Manifest V3) that remembers where you stopped watching a YouTu
 ## Features
 
 - **Saves the position by itself**: While a video plays, its position is saved every 5 seconds, and when you pause, seek, go to another video or close the page
-- **Goes back to it by itself**: Open the same video again and it plays from the saved position. A URL that names a start (`&t=60s`) comes first
+- **Goes back to it by itself**: Open the same video again and it plays from the saved position. A URL that names a start (`&t=60s`) comes first, and the earlier position stays until you have moved 10 seconds from there
 - **Leaves ads and live streams alone**: The position of an ad is never taken for a position of the video, and a stream on air or a premiere being shown is not recorded. Their archives are
 - **Starts over once you have watched it**: A video watched to within 20 seconds of its end plays from the start the next time
 - **Keeps little, and only here**: The video ID, the position and the time it was saved stay in this Chrome. A record that has not been used for 180 days is no longer used, and is deleted when you open a video, at most once in 24 hours. The popup deletes all of them

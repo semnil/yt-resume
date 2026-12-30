@@ -63,10 +63,10 @@ describe('ads', () => {
         assert.equal(tab.state.name, 'tracking');
         assert.equal(tab.video.currentTime, position);
         assert.equal(world.data[KEY_A].t, position);
-        tab.play(7);
+        tab.play(12);
         tab.close();
         await world.flush();
-        assert.equal(world.data[KEY_A].t, position + 7);
+        assert.equal(world.data[KEY_A].t, position + 12);
         assert.ok(world.writes().every((write) => write.name === 'set' && write.argument[KEY_A].t >= 290));
       });
     }
@@ -296,7 +296,8 @@ for (const failed of [false, true]) {
 
 // Random walks through the same kinds of steps, against what section 1 promises:
 // a video opened again starts where it was left, and the record of a video holds
-// its own last position. The seeds are fixed.
+// its own last position, but not within 10 seconds of a start somewhere else. The
+// seeds are fixed.
 describe('random walks', () => {
   const LENGTHS = { [VIDEO_A]: 1000, [VIDEO_B]: 600, [VIDEO_C]: 25 };
   const isSaved = (position, duration) => position >= 10 && duration - position > 20;
@@ -321,13 +322,19 @@ describe('random walks', () => {
     let playbacks = 0;
     const newPlayback = () => `P${++playbacks}`;
     const tabs = Array.from({ length: tabCount }, (_, i) => ({
-      owner: `tab${i}`, tab: world.tab(`tab${i}`), videoId: null, moved: false
+      owner: `tab${i}`, tab: world.tab(`tab${i}`), videoId: null, moved: false, heldFrom: null
     }));
     const context = (what) => `seed ${seed}, ${what}\n${trace.join('\n')}`;
 
+    /** A new playback, started by YouTube or the URL where `heldFrom` is a number. */
+    const begin = (entry, heldFrom) => Object.assign(entry, { moved: false, heldFrom });
+    const moveTo = (entry, position) => {
+      entry.moved = true;
+      if (Math.abs(position - entry.heldFrom) >= 10) entry.heldFrom = null;
+    };
     /** The place this tab is at becomes the record, where the tab has moved. */
     const settle = (entry) => {
-      if (!entry.moved) return;
+      if (!entry.moved || entry.heldFrom !== null) return;
       const position = entry.tab.video.currentTime;
       expected[entry.videoId] = isSaved(position, LENGTHS[entry.videoId]) ? position : undefined;
       entry.moved = false;
@@ -366,11 +373,12 @@ describe('random walks', () => {
         await world.flush();
         const from = start === undefined ? expected[entry.videoId] ?? played : played;
         assert.equal(tab.video.currentTime, from, context('restored'));
+        begin(entry, start === undefined ? null : from);
       } else if (action === 'play') {
         if (tab.video.currentTime === length) continue;
         tab.play(1 + below(12));
         tab.pause();
-        entry.moved = true;
+        moveTo(entry, tab.video.currentTime);
         settle(entry);
         await world.flush();
         check(entry.videoId, 'played');
@@ -382,15 +390,16 @@ describe('random walks', () => {
           tab.media('pause');
           tab.media('ended');
         }
-        entry.moved = true;
+        moveTo(entry, position);
         settle(entry);
         await world.flush();
         check(entry.videoId, 'moved');
       } else if (action === 'back') {
         const position = tab.video.currentTime;
-        tab.startSeek(position < length / 2 ? length : 0);
+        const away = position < length / 2 ? length : 0;
+        tab.startSeek(away);
         tab.seek(position);
-        entry.moved = true;
+        moveTo(entry, away);
         settle(entry);
         await world.flush();
         check(entry.videoId, 'back');
@@ -398,16 +407,20 @@ describe('random walks', () => {
         tab.close();
         await world.flush();
         check(entry.videoId, 'closed');
-        Object.assign(entry, { tab: world.tab(entry.owner), videoId: null, moved: false });
+        Object.assign(entry, { tab: world.tab(entry.owner), videoId: null });
+        begin(entry, null);
       } else {
         const position = tab.video.currentTime;
         if (position <= 1) continue;
-        const playbackId = action === 'ad' && next() < 0.5 ? newPlayback() : tab.playback.cpn;
+        const playbackBefore = tab.playback.cpn;
+        const playbackId = action === 'ad' && next() < 0.5 ? newPlayback() : playbackBefore;
         if (action === 'ad') tab.ads(1, entry.videoId, playbackId);
         tab.empty(entry.videoId, playbackId);
         tab.loaded(length, position);
         await world.flush();
         assert.equal(tab.video.currentTime, position, context(action));
+        if (playbackId !== playbackBefore) begin(entry, position);
+        check(entry.videoId, action);
       }
     }
     for (const { tab } of tabs) assert.deepEqual(tab.errors, [], context('errors'));

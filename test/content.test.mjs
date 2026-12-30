@@ -242,7 +242,7 @@ describe('5 restoring', () => {
       assert.equal(tab.video.currentTime, expected);
       assert.deepEqual(plain(tab.state), {
         name: 'tracking', videoId: VIDEO_A, playbackId: 'P1', duration: 1000,
-        position: expected, moved: false, savedAt: NOW + 700, saveFailed: false
+        position: expected, moved: false, heldFrom: start > 1 ? start : null, savedAt: NOW + 700, saveFailed: false
       });
       tab.close();
       assert.deepEqual(world.writes(), []);
@@ -348,6 +348,73 @@ describe('6 saving', () => {
       assert.equal(tab.errors.length, 2);
     });
   }
+});
+
+describe('6 a start somewhere other than the beginning', () => {
+  /** A record at 300 seconds, and the video started at 60 by the URL. */
+  async function startedAt60() {
+    const world = new World({ [KEY_A]: record(300), prunedAt: NOW });
+    const tab = world.tab();
+    tab.open(VIDEO_A, 'P1', 1000, 60);
+    await world.flush();
+    return { world, tab };
+  }
+
+  for (const [position, saved] of [[69.9, false], [70, true], [50.1, false], [50, true], [5, true], [985, true]]) {
+    test(`at ${position} the earlier record is ${saved ? 'replaced or deleted' : 'kept'}`, async () => {
+      const { world, tab } = await startedAt60();
+      tab.seek(position);
+      tab.pause();
+      tab.close();
+      await world.flush();
+      const expected = !saved ? 300 : position < 10 || position > 980 ? undefined : position;
+      assert.equal(world.data[KEY_A]?.t, expected);
+      assert.equal(world.writes().length, saved ? 1 : 0);
+    });
+  }
+
+  test('playing on, it is saved at 10 seconds from the start, and every 5 seconds from then on', async () => {
+    const { world, tab } = await startedAt60();
+    tab.play(9.75);
+    tab.pause();
+    assert.deepEqual(world.writes(), []);
+    tab.play(10.25);
+    assert.deepEqual(world.writes().map((write) => write.argument[KEY_A].t), [70, 75, 80]);
+  });
+
+  test('once it has been 10 seconds away, it is saved near the start as well', async () => {
+    const { world, tab } = await startedAt60();
+    tab.startSeek(400);
+    tab.seek(62);
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 62);
+  });
+
+  test('the player loads the video again on the way: the start stays the same', async () => {
+    const { world, tab } = await startedAt60();
+    tab.play(6);
+    tab.empty(VIDEO_A, 'P1');
+    tab.loaded(1000, 66);
+    tab.play(3.75);
+    tab.pause();
+    assert.deepEqual(world.writes(), []);
+    tab.play(0.25);
+    tab.pause();
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 70);
+  });
+
+  test('a video played to its end before that keeps its earlier record', async () => {
+    const world = new World({ [KEY_A]: record(300), prunedAt: NOW });
+    const tab = world.tab();
+    tab.open(VIDEO_A, 'P1', 1000, 995);
+    await world.flush();
+    tab.play(5);
+    tab.media('ended');
+    tab.close();
+    await world.flush();
+    assert.equal(world.data[KEY_A].t, 300);
+  });
 });
 
 describe('6.2 deleting old records', () => {
