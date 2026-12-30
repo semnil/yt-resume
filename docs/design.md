@@ -35,6 +35,7 @@ A Chrome extension (Manifest V3) that remembers where you stopped watching a You
 - `&t=0` and `&t=1` are not told apart from a URL that names no start
 - Where YouTube or the URL started the video somewhere other than the beginning, nothing is saved until the position is 10 seconds or more away from that start. A video closed, or watched to its end, before that keeps its earlier record
 - The extension sets no limit on the number of records. Where the space Chrome gives `chrome.storage.local` is full, saves fail (section 6): a video without a record gets none, and one with a record can stay at its earlier position. No record is deleted to make room
+- The archive of a stream that has just ended can play from up to about 5 seconds before the saved position. Until YouTube has processed the archive, its player takes a move to a part it has not loaded back to the start of a 5-second segment
 - Positions are not shared with another computer or another Chrome profile
 - Where two tabs play the same video, the position of the tab that moved last is kept
 - A tab opened during a live stream or a premiere does not save the position of its archive after the broadcast ends, until the page is reloaded or opened again. The position watched during the broadcast is not carried over to the archive
@@ -311,7 +312,7 @@ The popup finds the tab in front with `chrome.tabs.query` and asks its `content.
 | Open it with `&t=60s`, close it within 10 seconds, and open it without `&t` | It plays from 60 seconds, and then from 300 seconds |
 | Press `Delete the position of this video` in the popup while it plays, let it play on, and open it again | The popup says that the video is not recorded until the page is reloaded, and the video then plays from the start |
 | A video with an ad in the middle | After the ad it goes on from where it was, the saves go on, and the record does not disappear on the way |
-| The archive of a stream that ended a few minutes ago, with a record past 60 seconds | It plays from the recorded position and stays there when the player loads the video again |
+| The archive of a stream that ended a few minutes ago, with a record past 60 seconds | It plays from the recorded position, or up to about 5 seconds before it, and stays there when the player loads the video again |
 | A premiere that was over at least a day ago | Its position is saved and restored |
 | An archive opened by a URL starting with `/live/` | Its position is saved and restored |
 | A live stream on air | It leaves no record |
