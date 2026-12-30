@@ -85,6 +85,11 @@ test('a wrong argument is refused, and nothing is written', () => {
   });
 });
 
+test('no annotation is evaluated, so the script loads on the Python 3.9 of macOS', () => {
+  const read = python(['-c', 'import gen_screenshots as g; print(repr(g.style.__annotations__["default"]))']);
+  assert.equal(read.stdout.trim(), "'str | None'", read.stderr);
+});
+
 test('the committed pictures are what the code draws', { skip: NO_PILLOW }, () => {
   const checked = generate(['--check']);
   assert.equal(checked.status, 0, checked.stderr);

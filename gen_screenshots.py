@@ -8,6 +8,9 @@ writes nothing and compares the committed ones with what the code draws now.
 Exits 1 where they differ or cannot be written, 2 for a wrong argument, and 3
 where this machine cannot draw.
 """
+# The python3 of macOS is 3.9, which cannot evaluate `str | None`.
+from __future__ import annotations
+
 import argparse
 import json
 import re
