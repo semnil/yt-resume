@@ -1,0 +1,109 @@
+# YT Resume
+
+[![codecov](https://codecov.io/gh/semnil/yt-resume/graph/badge.svg)](https://codecov.io/gh/semnil/yt-resume)
+
+Chrome extension (Manifest V3) that remembers where you stopped watching a YouTube video and plays it from there when you open it again. It works with YouTube's watch history turned off.
+
+> 日本語版は [README.ja.md](README.ja.md) を参照してください.
+
+## Features
+
+- **Saves the position by itself**: While a video plays, its position is saved every 5 seconds, and when you pause, seek, go to another video or close the page
+- **Goes back to it by itself**: Open the same video again and it plays from the saved position. A URL that names a start (`&t=60s`) comes first
+- **Leaves ads and live streams alone**: The position of an ad is never taken for a position of the video, and a stream on air or a premiere being shown is not recorded. Their archives are
+- **Starts over once you have watched it**: A video watched to within 20 seconds of its end plays from the start the next time
+- **Keeps little, and only here**: The video ID, the position and the time it was saved stay in this Chrome. A record that has not been used for 180 days is no longer used, and is deleted when you open a video, at most once in 24 hours. The popup deletes all of them
+- **English / Japanese**: Follows the browser's language, and English for any other language
+- **No external dependencies**: No npm packages, no CDN
+
+## Setup
+
+1. Download this repository
+2. Open `chrome://extensions` and turn on Developer mode
+3. Click **Load unpacked** and select this repository's folder
+4. Reload the YouTube tabs that are already open
+
+It needs Chrome 111 or later.
+
+## Use
+
+Watch videos as usual. There is nothing to set.
+
+The popup shows how many videos have a saved position. **Delete all** deletes them after you confirm. A video that is playing in a tab is recorded again as it goes on.
+
+To watch a video from the start, press `0` on the YouTube player.
+
+## How it works
+
+```
+page-bridge.js (the page's own world, document_start)
+  → listens to the media events of the player's video element
+  → reads the video ID, whether it is live and whether an ad is showing from the player
+  → relays them to content.js as an event
+
+content.js (the extension's world, document_start)
+  → ties each position to the video the player named when it was loaded
+  → reads the saved position and writes it to the video element
+  → saves the position in chrome.storage.local
+```
+
+The whole design, with every state and event, is in [docs/design.md](docs/design.md).
+
+## Build
+
+There is no build step. The folder loads as it is.
+
+```bash
+# Run the tests (Node 26, Python 3 and Git)
+bash tools/test.sh
+
+# Draw the icons again (Python with Pillow)
+python3 gen_icons.py
+
+# Make the zip for the Chrome Web Store
+python3 pack.py
+# → yt-resume-<version>.zip
+```
+
+## File layout
+
+```
+yt-resume/
+├── manifest.json         # Manifest V3 settings
+├── page-bridge.js        # the page's own world — reads the player
+├── resume.js             # constants and pure functions
+├── content.js            # the extension's world — saves and restores
+├── popup.html/css/js     # toolbar popup
+├── _locales/             # strings (en, ja)
+├── icons/                # extension icons
+├── docs/design.md        # the design (en, ja)
+├── test/                 # test suites
+├── tools/                # the test run, and the scripts the release workflows run
+├── gen_icons.py          # icon generation
+├── pack.py               # zip packaging
+├── PRIVACY_POLICY.md     # privacy policy (EN)
+├── PRIVACY_POLICY_JA.md  # privacy policy (JA)
+├── README.md             # README (EN)
+└── README.ja.md          # README (JA)
+```
+
+## Security and privacy
+
+- It makes no network requests
+- The only permission is `storage`, and it runs only on `https://www.youtube.com/`
+- It does not run in incognito windows
+- Every source file is published. There are no third-party dependencies
+- See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for details
+
+## Known limitations
+
+- **Another computer**: Saved positions are not shared with another computer or another Chrome profile
+- **Shorts and embedded players**: Shorts, previews in a list, YouTube Music and players embedded in other sites are not handled
+- **A tab opened during a broadcast**: After the live stream or the premiere ends, the position of its archive is not saved in that tab until the page is reloaded or opened again
+- **After an update of the extension**: It does nothing in the tabs already open until each page is reloaded
+
+The full list is in [docs/design.md](docs/design.md), "Limitations".
+
+## License
+
+MIT

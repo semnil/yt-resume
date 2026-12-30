@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YT Resume</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header>
+  <h1 data-i18n="extName">extName</h1>
+</header>
+<main>
+  <p id="count" role="status" tabindex="-1"></p>
+  <button id="deleteAll" type="button" data-i18n="deleteAll" disabled>deleteAll</button>
+  <div id="confirm" role="group" hidden>
+    <button id="confirmDelete" type="button" data-i18n="confirmDelete">confirmDelete</button>
+    <button id="cancelDelete" type="button" data-i18n="cancelDelete">cancelDelete</button>
+  </div>
+  <p id="error" role="alert"></p>
+</main>
+<script src="resume.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>
