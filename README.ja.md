@@ -16,6 +16,14 @@ YouTube の動画を見るのをやめた位置を覚えておき、もう一度
 - **日本語 / 英語**: ブラウザーの言語に合わせる。それ以外の言語では英語
 - **外部依存なし**: npm パッケージも CDN も使わない
 
+## スクリーンショット
+
+![止めた位置から再生される、もう一度開いた同じ動画](docs/screenshots/resume_ja.png)
+
+![位置を保存している動画が 12 本あること、このタブの動画の位置、その動画だけか全部を消すボタンが並ぶポップアップ](docs/screenshots/popup_ja.png)
+
+![すべての動画の位置を消す前に確かめるポップアップ](docs/screenshots/delete_ja.png)
+
 ## セットアップ
 
 1. このリポジトリをダウンロードする
@@ -63,6 +71,10 @@ bash tools/test.sh
 # アイコンを描き直す (Python と Pillow)
 python3 gen_icons.py
 
+# スクリーンショットを描き直す、または、いまのコードが描くものと比べるだけにする (Pillow の入った Python)
+python3 gen_screenshots.py
+python3 gen_screenshots.py --check
+
 # Chrome ウェブストア用の zip を作る
 python3 pack.py
 # → yt-resume-<version>.zip
@@ -80,9 +92,12 @@ yt-resume/
 ├── _locales/             # 文言 (en, ja)
 ├── icons/                # 拡張機能のアイコン
 ├── docs/design.md        # 設計 (en, ja)
+├── docs/screenshots/     # このページとストアの掲載に使うスクリーンショット (en, ja)
 ├── test/                 # テスト
-├── tools/                # テストの実行と、リリースのワークフローが使うスクリプト
+├── tools/                # テストの実行、リリースのワークフローが使うスクリプト、CI が入れるもの
+├── tools/fonts/          # M PLUS 1p (OFL)。スクリーンショットの書体
 ├── gen_icons.py          # アイコンの生成
+├── gen_screenshots.py    # スクリーンショットの生成 (docs/screenshots/ に書く)
 ├── pack.py               # zip の作成
 ├── PRIVACY_POLICY.md     # プライバシーポリシー (EN)
 ├── PRIVACY_POLICY_JA.md  # プライバシーポリシー (JA)

@@ -32,6 +32,11 @@ node --test --test-concurrency=4 test/content.test.mjs
 # Draw the icons again (needs Pillow)
 python3 gen_icons.py
 
+# Draw the screenshots of the README and the store listing again (needs Pillow),
+# or compare the committed ones with what the code draws, without writing
+python3 gen_screenshots.py
+python3 gen_screenshots.py --check
+
 # List what the package holds, or make the zip
 python3 pack.py --list
 python3 pack.py
@@ -43,6 +48,7 @@ python3 pack.py
 - `resume.js`, `content.js`, `page-bridge.js` and `popup.js` are classic scripts. The tests run them in a `node:vm` context with a stand-in page (`test/helpers/`), so their top-level names are read from there and no code in them exists for the tests
 - A change to `manifest.json`, to which world a script runs in, or to what passes between the two worlds is also seen to work by hand in a real Chrome on YouTube (T4): reload the extension at `chrome://extensions`, then the YouTube tab
 - `pack.py` names the files it packs. `test/package.test.mjs` fails where that list and what the manifest and the popup refer to differ
+- `gen_screenshots.py` draws the popup from `_locales/` and `popup.css`. A change to either, or to the elements of `popup.html`, comes with the pictures drawn again: `test/screenshots.test.mjs` and CI fail where they differ. Look at them beside the real popup before committing them
 
 ## Conventions
 

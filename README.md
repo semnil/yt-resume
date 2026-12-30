@@ -16,6 +16,14 @@ Chrome extension (Manifest V3) that remembers where you stopped watching a YouTu
 - **English / Japanese**: Follows the browser's language, and English for any other language
 - **No external dependencies**: No npm packages, no CDN
 
+## Screenshots
+
+![The same video opened again, playing from the position where it was stopped](docs/screenshots/resume_en.png)
+
+![The popup with 12 saved positions, the position of the video in this tab, and the buttons that delete that one or all of them](docs/screenshots/popup_en.png)
+
+![The popup asking before it deletes the saved position of every video](docs/screenshots/delete_en.png)
+
 ## Setup
 
 1. Download this repository
@@ -63,6 +71,10 @@ bash tools/test.sh
 # Draw the icons again (Python with Pillow)
 python3 gen_icons.py
 
+# Draw the screenshots again, or only compare them with what the code draws (Python with Pillow)
+python3 gen_screenshots.py
+python3 gen_screenshots.py --check
+
 # Make the zip for the Chrome Web Store
 python3 pack.py
 # → yt-resume-<version>.zip
@@ -80,9 +92,12 @@ yt-resume/
 ├── _locales/             # strings (en, ja)
 ├── icons/                # extension icons
 ├── docs/design.md        # the design (en, ja)
+├── docs/screenshots/     # screenshots for this page and the store listing (en, ja)
 ├── test/                 # test suites
-├── tools/                # the test run, and the scripts the release workflows run
+├── tools/                # the test run, the scripts the release workflows run, and what CI installs
+├── tools/fonts/          # M PLUS 1p (OFL), the font of the screenshots
 ├── gen_icons.py          # icon generation
+├── gen_screenshots.py    # screenshot generation (writes into docs/screenshots/)
 ├── pack.py               # zip packaging
 ├── PRIVACY_POLICY.md     # privacy policy (EN)
 ├── PRIVACY_POLICY_JA.md  # privacy policy (JA)
