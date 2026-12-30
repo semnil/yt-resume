@@ -1,0 +1,52 @@
+name: CI
+run-name: ${{ github.ref_name }} CI ✅
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test 🧪
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set Up Node 🟢
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Set Up Python 🐍
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Check Python Syntax 🐍
+        run: python3 -B -c "import ast,pathlib; [ast.parse(p.read_text()) for p in pathlib.Path('.').glob('*.py')]"
+
+      - name: Run Tests ✅
+        run: bash tools/test.sh
+
+      # A public repository uploads without a token; an unset secret reads as an
+      # empty token. A failed upload fails the job on a pull request and leaves it
+      # green on a push to main.
+      - name: Upload Coverage ☂️
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        timeout-minutes: 5
+        continue-on-error: ${{ github.event_name != 'pull_request' }}
+        with:
+          files: coverage.lcov
+          disable_search: true
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}

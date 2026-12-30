@@ -1,0 +1,5 @@
+# Text files are checked out with LF line endings on every host, so the shell
+# scripts run under bash where git converts line endings and the package holds
+# the same bytes.
+* text=auto eol=lf
+*.png binary

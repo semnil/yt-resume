@@ -1,0 +1,7 @@
+# Local measurements, probes and logs
+/work/
+/yt-resume-*.zip
+/coverage.lcov
+__pycache__/
+.claude/
+.DS_Store
