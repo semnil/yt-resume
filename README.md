@@ -26,10 +26,10 @@ Chrome extension (Manifest V3) that remembers where you stopped watching a YouTu
 
 ## Setup
 
-1. Download this repository
-2. Open `chrome://extensions` and turn on Developer mode
-3. Click **Load unpacked** and select this repository's folder
-4. Reload the YouTube tabs that are already open
+1. Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/yt-resume/ahdemkgdepfdcebjkhoflmlbkggmmkim)
+2. Reload the YouTube tabs that are already open
+
+> **To run the development build**, in place of step 1: download this repository, then `chrome://extensions` → turn on Developer mode → **Load unpacked** and select this repository's folder
 
 It needs Chrome 111 or later.
 
