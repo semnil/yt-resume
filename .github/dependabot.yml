@@ -1,10 +1,18 @@
 version: 2
-# Runs every day at 00:00 JST on a cron schedule; `interval: daily` runs on
-# weekdays only.
+# Every entry runs every day at 00:00 JST on a cron schedule; `interval: daily`
+# runs on weekdays only.
 updates:
   # The actions the workflows use.
   - package-ecosystem: github-actions
     directory: /
+    schedule:
+      interval: cron
+      cronjob: "0 0 * * *"
+      timezone: "Asia/Tokyo"
+  # Pillow, which CI installs from tools/requirements.txt to draw the
+  # screenshots.
+  - package-ecosystem: pip
+    directory: /tools
     schedule:
       interval: cron
       cronjob: "0 0 * * *"
